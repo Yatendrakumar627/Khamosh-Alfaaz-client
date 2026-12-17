@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_ENDPOINTS } from '../constants';
+import { clearAllCache } from '../utils/cache';
 
 const rawBaseUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -70,11 +71,11 @@ api.interceptors.response.use(
           localStorage.removeItem('ka_visitor');
           localStorage.removeItem('khamosh-name');
           localStorage.removeItem('khamosh-draft');
-          const prefix = 'ka_cache_';
-          for (let i = sessionStorage.length - 1; i >= 0; i--) {
-            const k = sessionStorage.key(i);
-            if (k && k.startsWith(prefix)) sessionStorage.removeItem(k);
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('khamosh_alfaaz_edit_draft_')) localStorage.removeItem(k);
           }
+          clearAllCache();
         } catch {}
       }
       originalRequest._authRetry = true;
@@ -159,7 +160,11 @@ export const backupApi = {
 };
 
 export const statisticsApi = {
-  get: () => api.get(API_ENDPOINTS.STATISTICS),
+  get: (params = {}, config = {}) =>
+    api.get(API_ENDPOINTS.STATISTICS, {
+      params: { tz: new Date().getTimezoneOffset(), ...params },
+      ...config,
+    }),
 };
 
 export const publicApi = {

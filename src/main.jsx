@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import ReactDOM from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
@@ -46,6 +46,7 @@ import './styles/components/ui/CategoryHero.css';
 import './styles/pages/Quotes.css';
 import './styles/pages/CategorySection.css';
 import './styles/pages/Favorites.css';
+import './styles/pages/Statistics.css';
 import './styles/pages/EditEntry.css';
 import './styles/components/diary/VoiceRecorderCard.css';
 // ───────────────────────────────────────────────────────────────────
@@ -53,9 +54,10 @@ import './styles/components/diary/VoiceRecorderCard.css';
 const ThemedApp = () => {
   const { resolvedTheme } = useTheme();
   const { fontScheme } = useFont();
+  const theme = useMemo(() => createAppTheme(resolvedTheme, fontScheme), [resolvedTheme, fontScheme]);
 
   return (
-    <MantineProvider theme={createAppTheme(resolvedTheme, fontScheme)}>
+    <MantineProvider theme={theme}>
       <SessionProvider>
         <ToastProvider>
           <SidebarProvider>

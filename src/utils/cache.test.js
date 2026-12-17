@@ -66,13 +66,17 @@ describe('Client SWR Cache Utility', () => {
     expect(sessionStorage.getItem('other_key')).toBe('preserve_me');
   });
 
-  it('evicts oldest entry when cache capacity is exceeded', () => {
-    for (let i = 0; i < 105; i++) {
+  it('evicts least-recently-used entry when cache capacity is exceeded', () => {
+    for (let i = 0; i < 100; i++) {
       setCache(`key_${i}`, `val_${i}`);
     }
-    // Oldest entries (key_0, key_1, key_2, key_3, key_4) should have been evicted
-    expect(getCache('key_0')).toBeNull();
-    expect(getCache('key_104')).not.toBeNull();
+    // Touch key_0 so it becomes recently used; key_1 becomes the LRU entry
+    expect(getCache('key_0')?.data).toBe('val_0');
+    setCache('key_100', 'val_100');
+
+    expect(getCache('key_0')).not.toBeNull();
+    expect(getCache('key_1')).toBeNull();
+    expect(getCache('key_100')).not.toBeNull();
   });
 });
 

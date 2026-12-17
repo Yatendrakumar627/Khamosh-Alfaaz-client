@@ -106,7 +106,8 @@ export const Entries = () => {
     sort: filters.sort,
     favorite: filters.favorite,
     pinned: filters.pinned,
-    date: selectedDate,
+    date: searchParams.get('date') || selectedDate,
+    search: searchParams.get('q') || undefined,
   });
 
   // Infinite scroll trigger when sentinel comes into viewport

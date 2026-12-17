@@ -10,8 +10,10 @@ export {
   StreakDisplay,
   CategoryBreakdown,
   ActivityHeatmap,
+  WritingTrendChart,
   WritingRhythm,
   MilestoneTracker,
+  ThemesAndSpotlight,
 } from './StatisticsCard';
 export { ExportDialog, BackupDialog } from './ExportDialog';
 export { VoiceWritingToolbar } from './VoiceWritingToolbar';

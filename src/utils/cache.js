@@ -13,9 +13,11 @@ const getSessionStorageKey = (key) => `ka_cache_${key}`;
 export const getCache = (key, maxAge = DEFAULT_TTL) => {
   const now = Date.now();
 
-  // 1. Try memory cache first (fastest, 0ms)
+  // 1. Try memory cache first (fastest, 0ms) & refresh LRU order
   if (memoryCache.has(key)) {
     const item = memoryCache.get(key);
+    memoryCache.delete(key);
+    memoryCache.set(key, item);
     const age = now - item.timestamp;
     return {
       data: item.data,
@@ -31,6 +33,10 @@ export const getCache = (key, maxAge = DEFAULT_TTL) => {
       if (stored) {
         const item = JSON.parse(stored);
         const age = now - item.timestamp;
+        if (memoryCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = memoryCache.keys().next().value;
+          if (oldestKey) memoryCache.delete(oldestKey);
+        }
         // Warm memory cache
         memoryCache.set(key, item);
         return {
@@ -48,7 +54,9 @@ export const getCache = (key, maxAge = DEFAULT_TTL) => {
 };
 
 export const setCache = (key, data) => {
-  if (memoryCache.size >= MAX_CACHE_ENTRIES && !memoryCache.has(key)) {
+  if (memoryCache.has(key)) {
+    memoryCache.delete(key);
+  } else if (memoryCache.size >= MAX_CACHE_ENTRIES) {
     const firstKey = memoryCache.keys().next().value;
     if (firstKey) {
       memoryCache.delete(firstKey);
