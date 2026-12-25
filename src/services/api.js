@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { API_ENDPOINTS } from '../constants';
 import { clearAllCache } from '../utils/cache';
+import { clearLocalVoiceBrain, setVoiceBrainUser } from '../utils/voiceBrain';
+import { clearLocalWritingProfile, setWritingProfileUser } from '../utils/writingProfile';
 
 const rawBaseUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -76,9 +78,18 @@ api.interceptors.response.use(
       );
       if (typeof window !== 'undefined') {
         try {
+          let prevVisitorId = null;
+          try {
+            const rawVisitor = localStorage.getItem('ka_visitor');
+            prevVisitorId = rawVisitor ? JSON.parse(rawVisitor)?.id : null;
+          } catch {}
           localStorage.removeItem('ka_token');
           localStorage.removeItem('ka_visitor');
           localStorage.removeItem('khamosh-name');
+          clearLocalVoiceBrain(prevVisitorId);
+          setVoiceBrainUser(null);
+          clearLocalWritingProfile(prevVisitorId);
+          setWritingProfileUser(null);
           if (!isComposing) {
             localStorage.removeItem('khamosh-draft');
             for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -106,6 +117,9 @@ export const sessionApi = {
   checkUsername: (username) => api.get(API_ENDPOINTS.SESSION_USERNAME, { params: { username } }),
   get: () => api.get(API_ENDPOINTS.SESSION),
   updateName: (name) => api.patch(API_ENDPOINTS.SESSION_NAME, { name }),
+  getWritingProfile: () => api.get(API_ENDPOINTS.SESSION_WRITING_PROFILE),
+  updateWritingProfile: (profile) => api.put(API_ENDPOINTS.SESSION_WRITING_PROFILE, profile),
+  deleteWritingProfile: () => api.delete(API_ENDPOINTS.SESSION_WRITING_PROFILE),
   delete: () => api.delete(API_ENDPOINTS.SESSION_DELETE),
 };
 

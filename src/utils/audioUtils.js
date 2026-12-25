@@ -3,8 +3,10 @@
  * Handles codec negotiation, time formatting, language presets,
  * browser capability detection, and transcript text processing.
  */
+import { buildVoiceLookup, resolveWordWithBrain } from './voiceBrain';
 
 export const SPEECH_LANGUAGES = [
+  { code: 'hi-Latn', label: 'Hinglish (Roman)', short: 'HG', region: 'IN', native: 'Roman Hindi + EN', recognitionLang: 'en-IN' },
   { code: 'en-US', label: 'English (US)', short: 'EN', region: 'US', native: 'English' },
   { code: 'en-IN', label: 'English (India)', short: 'EN', region: 'IN', native: 'Indian English' },
   { code: 'hi-IN', label: 'हिन्दी (Hindi)', short: 'HI', region: 'IN', native: 'हिन्दी' },
@@ -13,6 +15,16 @@ export const SPEECH_LANGUAGES = [
   { code: 'ar-SA', label: 'العربية (Arabic)', short: 'AR', region: 'SA', native: 'العربية' },
   { code: 'es-ES', label: 'Español (Spanish)', short: 'ES', region: 'ES', native: 'Español' },
 ];
+
+/**
+ * Resolves the BCP-47 language tag to pass to the browser's Web Speech API.
+ * For Hinglish ('hi-Latn'), routes to 'en-IN' so native recognition emits Latin script
+ * instead of Devanagari while the server STT still receives 'hi-Latn'.
+ */
+export function resolveRecognitionLang(code = 'en-US') {
+  const match = SPEECH_LANGUAGES.find((l) => l.code === code);
+  return match?.recognitionLang || code || 'en-US';
+}
 
 /**
  * Negotiates the best audio MIME type supported by the user's browser.
@@ -663,17 +675,169 @@ export function deduplicateTranscriptChunk(newChunk = '', previousText = '', las
 }
 
 /**
- * Cleanly merges a newly transcribed phrase into existing content.
- * Handles spacing, punctuation, and deduplication naturally.
+ * Personal Hinglish spelling groups used to learn each writer's own habits
+ * directly from their current draft (100% local, zero server calls).
  */
-export function appendTranscriptToContent(currentContent = '', newChunk = '') {
+const USER_SPELLING_GROUPS = [
+  ['nhi', 'nahi', 'nahin', 'ni'],
+  ['nind', 'neend'],
+  ['achha', 'acha', 'accha'],
+  ['subha', 'subah'],
+  ['bahut', 'bhot', 'bohot', 'bht'],
+  ['fr', 'phir', 'fir'],
+  ['zyada', 'jyada', 'jyda'],
+  ['galti', 'glti'],
+  ['sukoon', 'sukun'],
+  ['msg', 'message'],
+  ['phn', 'phone'],
+  ['kyoki', 'kyuki', 'kyunki'],
+  ['mein', 'me'],
+  ['kar', 'kr'],
+  ['lag', 'lg'],
+  ['pata', 'pta'],
+  ['samajh', 'smjh', 'samjh'],
+  ['wajah', 'wjh'],
+  ['aur', 'or'],
+  ['par', 'pr'],
+];
+
+const NARRATIVE_BREAK_RE = /^(aaj\s+sub(?:ah|ha)|kal\s+raat|sham\s+ko|shaam\s+ko|raat\s+ko|dopahar\s+(?:me|mein)|uske\s+baad|usk[ei]\s+baad|jab\s+(?:me|main)|next\s+morning|later\s+that\s+(?:day|evening|night)|in\s+the\s+evening|this\s+morning)\b/i;
+
+const HINGLISH_CLAUSE_PAUSE_RE = /(?<![,;:.!?…\n])\s+\b(lekin|magar|kyoki|kyuki|kyunki|isliye|uske baad)\b/gi;
+
+/**
+ * Learns the writer's preferred Hinglish spelling variants and sentence rhythm
+ * from their existing text in the editor.
+ */
+export function learnUserStyleProfile(sampleText = '') {
+  const preferences = {};
+  if (!sampleText || typeof sampleText !== 'string') {
+    return { preferences, prefersCommaFlow: true, isHinglishContext: false };
+  }
+
+  const tokens = sampleText.toLowerCase().match(/[a-z]{2,}/g) || [];
+  const freq = new Map();
+  for (const t of tokens) {
+    freq.set(t, (freq.get(t) || 0) + 1);
+  }
+
+  let hinglishHits = 0;
+  for (const group of USER_SPELLING_GROUPS) {
+    let bestWord = null;
+    let bestCount = 0;
+    let groupTotal = 0;
+    for (const variant of group) {
+      const c = freq.get(variant) || 0;
+      groupTotal += c;
+      if (c > bestCount) {
+        bestCount = c;
+        bestWord = variant;
+      }
+    }
+    hinglishHits += groupTotal;
+    if (bestWord && bestCount >= 1) {
+      for (const variant of group) {
+        if (variant !== bestWord) {
+          preferences[variant] = bestWord;
+        }
+      }
+    }
+  }
+
+  const commaCount = (sampleText.match(/,/g) || []).length;
+  const periodCount = (sampleText.match(/[.!?]/g) || []).length;
+  const prefersCommaFlow = commaCount >= periodCount;
+
+  return {
+    preferences,
+    prefersCommaFlow,
+    isHinglishContext: hinglishHits >= 2,
+  };
+}
+
+function matchWordCasing(original, replacement) {
+  if (!original || !replacement) return replacement;
+  if (original[0] === original[0].toUpperCase() && original[0] !== original[0].toLowerCase()) {
+    return replacement[0].toUpperCase() + replacement.slice(1);
+  }
+  return replacement;
+}
+
+/**
+ * Formats an incoming voice transcript chunk to match the writer's natural
+ * Hinglish/English writing pattern:
+ * - Preserves personal spelling choices learned from existing draft text
+ * - Adds gentle comma pauses before natural Hinglish conjunctions
+ * - Inserts a clean paragraph break on time/scene shifts after 40+ words
+ */
+export function applyUserWritingStyle(chunk = '', previousContext = '', options = {}) {
+  if (!chunk || typeof chunk !== 'string') return '';
+  let text = chunk.trim();
+  if (!text) return '';
+
+  const isDevanagari = /[\u0900-\u097F]/.test(text);
+  const isPersoArabic = /[\u0600-\u06FF]/.test(text);
+  if (isDevanagari || isPersoArabic) {
+    return text;
+  }
+
+  const styleSource = options.styleSample || previousContext || '';
+  const lookup = buildVoiceLookup(styleSource, options.brainOverride || null);
+  const lang = options.language || '';
+  const isHinglish =
+    lang === 'hi-Latn' ||
+    lookup.isHinglishContext ||
+    learnUserStyleProfile(text).isHinglishContext;
+
+  // 1. Resolve every spoken word against the user's Voice Brain
+  //    (explicit Hinglish variants + exact matches + phonetic matches on custom words)
+  text = text.replace(/\b([a-zA-Z]+)\b/g, (word) => resolveWordWithBrain(word, lookup));
+
+  // 2. Insert gentle comma pauses before Hinglish narrative conjunctions in longer spoken chunks
+  const words = text.split(/\s+/).filter(Boolean);
+  if (isHinglish && words.length >= 6) {
+    text = text.replace(HINGLISH_CLAUSE_PAUSE_RE, (fullMatch, conj, offset) => {
+      const wordsBefore = text.slice(0, offset).trim().split(/\s+/).filter(Boolean).length;
+      if (wordsBefore < 3) return fullMatch;
+      return `, ${conj}`;
+    });
+  }
+
+  // 3. Apply clean sentence casing aware of preceding context
+  text = formatProperSentenceCasing(text, previousContext);
+
+  // 4. Insert a natural paragraph break when a new time/scene transition starts
+  // after at least 40 words in the current paragraph
+  if (previousContext && previousContext.trim()) {
+    const paragraphs = previousContext.split(/\n\s*\n/);
+    const lastParagraph = paragraphs[paragraphs.length - 1] || '';
+    const lastParaWords = lastParagraph.trim().split(/\s+/).filter(Boolean).length;
+    const alreadyNewline = /\n$/.test(previousContext);
+
+    if (!alreadyNewline && lastParaWords >= 40 && NARRATIVE_BREAK_RE.test(text.trim())) {
+      text = `\n\n${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+    }
+  }
+
+  return text;
+}
+
+/**
+ * Cleanly merges a newly transcribed phrase into existing content.
+ * Handles spacing, punctuation, deduplication, and optional user writing-style matching.
+ */
+export function appendTranscriptToContent(currentContent = '', newChunk = '', options = {}) {
   if (!newChunk || typeof newChunk !== 'string') return currentContent || '';
   const trimmedChunk = newChunk.trim();
   if (!trimmedChunk) return currentContent || '';
 
   const trimmedContent = currentContent || '';
+  const matchUserStyle = Boolean(options?.matchUserStyle);
+
   if (!trimmedContent) {
-    return formatProperSentenceCasing(trimmedChunk);
+    return matchUserStyle
+      ? applyUserWritingStyle(trimmedChunk, '', options)
+      : formatProperSentenceCasing(trimmedChunk);
   }
 
   // Guard against duplicate transcript chunk appending
@@ -682,8 +846,15 @@ export function appendTranscriptToContent(currentContent = '', newChunk = '') {
     return currentContent;
   }
 
-  // Wordsmith the newly appended chunk with sentence casing aware of preceding content context
-  const casedChunk = formatProperSentenceCasing(cleanedChunk, trimmedContent);
+  // Wordsmith the newly appended chunk (or match the writer's personal Hinglish pattern)
+  const casedChunk = matchUserStyle
+    ? applyUserWritingStyle(cleanedChunk, trimmedContent, options)
+    : formatProperSentenceCasing(cleanedChunk, trimmedContent);
+
+  // If style formatter intentionally began a new paragraph, preserve the break directly
+  if (casedChunk.startsWith('\n\n')) {
+    return trimmedContent.trimEnd() + casedChunk;
+  }
 
   // If content ends with newline, preserve newline
   if (/\n$/.test(trimmedContent)) {

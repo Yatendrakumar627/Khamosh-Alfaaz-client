@@ -5,6 +5,7 @@ import {
   getSpeechRecognitionConstructor,
   isMobileDevice,
   getSpeechCapabilities,
+  resolveRecognitionLang,
   applyVoicePunctuation,
   appendTranscriptToContent,
   deduplicateTranscriptChunk,
@@ -222,7 +223,7 @@ export function useVoiceRecorderWithSTT({
       // utterances, while our onend watchdog smoothly re-engages recognition within 60ms.
       recognizer.continuous = !isMobile;
       recognizer.interimResults = true;
-      recognizer.lang = lang || selectedLangRef.current || 'en-US';
+      recognizer.lang = resolveRecognitionLang(lang || selectedLangRef.current || 'en-US');
 
       // Visual activity event handlers
       recognizer.onspeechstart = () => {

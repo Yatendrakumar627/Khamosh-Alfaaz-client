@@ -5,8 +5,13 @@ import {
   MilestoneTracker,
   ActivityHeatmap,
   WritingTrendChart,
+  WritingRhythm,
   ThemesAndSpotlight,
   StatisticsCard,
+  PeriodMomentumStrip,
+  MoodLandscape,
+  WritingDepthPanel,
+  PersonalMirrorCard,
 } from './StatisticsCard';
 
 describe('StatisticsCard & Analytics Components', () => {
@@ -91,5 +96,104 @@ describe('StatisticsCard & Analytics Components', () => {
     const btn = screen.getByRole('button', { name: /Total Entries/i });
     fireEvent.click(btn);
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('MilestoneTracker preserves all-time best streak progress when current streak resets', () => {
+    render(<MilestoneTracker totalEntries={20} totalWords={4000} streak={0} longestStreak={25} />);
+    expect(screen.getByText(/Streak Target: 30 Days/i)).toBeTruthy();
+    expect(screen.getByText(/25 \/ 30/i)).toBeTruthy();
+  });
+
+  it('ActivityHeatmap toggles to Mood-in-Pixels mode when mood-tagged days exist', () => {
+    const days = [
+      { date: '2026-12-16', dayNumber: 16, count: 1, words: 220, entryId: 'e1', mood: 'Calm' },
+      { date: '2026-12-17', dayNumber: 17, count: 1, words: 450, entryId: 'e2', mood: 'Heavy' },
+    ];
+    render(
+      <MemoryRouter>
+        <ActivityHeatmap days={days} range="30d" />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mood' }));
+    expect(screen.getByText(/30-Day Mood in Pixels/i)).toBeTruthy();
+    const cell = screen.getByRole('button', { name: /Dec 16, 2026: 1 entry, 220 words, mood: Calm/i });
+    fireEvent.focus(cell);
+    expect(screen.getByText(/220 words • Calm/i)).toBeTruthy();
+  });
+
+  it('WritingRhythm toggles between Entries and Depth (avg words)', () => {
+    render(
+      <WritingRhythm
+        timeOfDay={{ morning: 4, night: 2 }}
+        timeOfDayWords={{ morning: 1200, night: 1000 }}
+        dayOfWeek={{ Sun: 2, Mon: 4 }}
+        dayOfWeekWords={{ Sun: 1200, Mon: 1000 }}
+        peakHourLabel="Mostly Morning Reflector"
+        peakDayLabel="Peak on Mons"
+      />
+    );
+    expect(screen.getByText(/Mostly Morning Reflector/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Depth' }));
+    expect(screen.getByText(/Deepest in Night/i)).toBeTruthy();
+    expect(screen.getByText(/Deepest on Suns/i)).toBeTruthy();
+  });
+
+  it('renders PeriodMomentumStrip, MoodLandscape, WritingDepthPanel, and PersonalMirrorCard cleanly', () => {
+    render(
+      <MemoryRouter>
+        <PeriodMomentumStrip
+          rangeLabel="30 Days"
+          periodStats={{
+            words: 3000,
+            prevWords: 2000,
+            wordsDeltaPct: 50,
+            entries: 6,
+            prevEntries: 4,
+            entriesDeltaPct: 50,
+            activeDays: 6,
+            prevActiveDays: 4,
+            totalDays: 30,
+            consistencyPct: 20,
+            avgWords: 500,
+            prevAvgWords: 500,
+            avgWordsDeltaPct: 0,
+          }}
+        />
+        <MoodLandscape
+          moodTaggedCount={4}
+          totalEntries={10}
+          byMood={[
+            { mood: 'Calm', count: 2, words: 400, avgWords: 200 },
+            { mood: 'Reflective', count: 2, words: 1200, avgWords: 600 },
+          ]}
+        />
+        <WritingDepthPanel
+          totalEntries={10}
+          medianWords={320}
+          pagesEquivalent={12}
+          daysSinceLastEntry={0}
+          longestGapDays={3}
+          taggedPct={40}
+          moodTaggedPct={40}
+          lengthBuckets={[
+            { id: 'micro', label: 'Quick Notes', range: '< 50w', count: 1 },
+            { id: 'medium', label: 'Medium', range: '200–499w', count: 9 },
+          ]}
+        />
+        <PersonalMirrorCard
+          profile={{ detectedLang: 'hi-Latn', baseline: { entryCount: 18 }, personalThemes: ['chai'] }}
+          voiceBrainCount={120}
+          insights={['Writing volume is up 50% over the last 30 days.']}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getAllByText(/\+50%/i).length).toBe(2);
+    expect(screen.getByText(/You write longest when feeling/i)).toBeTruthy();
+    expect(screen.getByText(/320w/i)).toBeTruthy();
+    expect(screen.getByText(/Baseline Personalized/i)).toBeTruthy();
+    expect(screen.getByText(/Voice Brain: 120 words/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'chai' }).getAttribute('href')).toBe('/entries?q=chai');
   });
 });

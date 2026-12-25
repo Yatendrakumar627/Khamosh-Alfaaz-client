@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen, Star, Calendar, Flame, Award, Globe, Lock,
   Feather, Sunrise, Sun, Sunset, Moon, Sparkles,
-  TrendingUp, CheckCircle2, ArrowUpRight, Hash, FileText
+  TrendingUp, TrendingDown, Minus, CheckCircle2, ArrowUpRight, Hash, FileText,
+  Brain, BarChart3, Heart
 } from 'lucide-react';
 import { formatDate, getEntryTypeLabel } from '../../utils/helpers';
 
@@ -121,6 +122,7 @@ export const StreakDisplay = ({
   longestStreak = 0,
   wroteToday = false,
   consistencyPct = 0,
+  consistencyLabel = '30-Day Rhythm',
 }) => {
   const isStreakActive = currentStreak > 0;
 
@@ -188,7 +190,7 @@ export const StreakDisplay = ({
 
       <div className="stats-streak-hero__right">
         <div>
-          <p className="stats-card__label">30-Day Rhythm</p>
+          <p className="stats-card__label">{consistencyLabel}</p>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', marginTop: '4px' }}>
             <span
               style={{
@@ -244,7 +246,87 @@ export const StreakDisplay = ({
   );
 };
 
-// ─── Activity Heatmap (30d Tiles or 90d / 365d Week Matrix) ───────────────────
+const MOOD_COLORS = {
+  Calm: '#5d9b72',
+  Grateful: '#6b9d5f',
+  Hopeful: '#8ea84f',
+  Reflective: '#c89b4f',
+  Mixed: '#a58c6c',
+  Tired: '#7c8594',
+  Restless: '#c98249',
+  Heavy: '#b56352',
+};
+
+// ─── Period-vs-Previous-Period Momentum Strip ────────────────────────────────
+export const PeriodMomentumStrip = ({ periodStats = null, rangeLabel = '30 Days' }) => {
+  if (!periodStats) return null;
+
+  const renderDelta = (pct, suffix = '') => {
+    if (pct === null || pct === undefined) return <span className="stats-delta stats-delta--flat">New</span>;
+    if (pct === 0) {
+      return (
+        <span className="stats-delta stats-delta--flat">
+          <Minus size={11} aria-hidden="true" /> 0%{suffix}
+        </span>
+      );
+    }
+    const isUp = pct > 0;
+    return (
+      <span className={`stats-delta ${isUp ? 'stats-delta--up' : 'stats-delta--down'}`}>
+        {isUp ? <TrendingUp size={11} aria-hidden="true" /> : <TrendingDown size={11} aria-hidden="true" />}
+        {isUp ? '+' : ''}{pct}%{suffix}
+      </span>
+    );
+  };
+
+  const items = [
+    {
+      key: 'words',
+      label: `Words (${rangeLabel})`,
+      value: periodStats.words.toLocaleString(),
+      delta: renderDelta(periodStats.wordsDeltaPct),
+      sub: `vs ${periodStats.prevWords.toLocaleString()} prior`,
+    },
+    {
+      key: 'entries',
+      label: `Entries (${rangeLabel})`,
+      value: periodStats.entries.toLocaleString(),
+      delta: renderDelta(periodStats.entriesDeltaPct),
+      sub: `vs ${periodStats.prevEntries.toLocaleString()} prior`,
+    },
+    {
+      key: 'active',
+      label: 'Active Days',
+      value: `${periodStats.activeDays}/${periodStats.totalDays}`,
+      delta: <span className="stats-delta stats-delta--gold">{periodStats.consistencyPct}%</span>,
+      sub: `vs ${periodStats.prevActiveDays} prior`,
+    },
+    {
+      key: 'depth',
+      label: 'Avg Depth',
+      value: `${periodStats.avgWords.toLocaleString()}w`,
+      delta: renderDelta(periodStats.avgWordsDeltaPct),
+      sub: `vs ${periodStats.prevAvgWords.toLocaleString()}w prior`,
+    },
+  ];
+
+  return (
+    <div className="stats-momentum-strip paper-texture" role="region" aria-label={`${rangeLabel} momentum comparison`}>
+      {items.map((item) => (
+        <div key={item.key} className="stats-momentum-item">
+          <span className="stats-momentum-label">{item.label}</span>
+          <div className="stats-momentum-val-row">
+            <strong className="stats-momentum-value">{item.value}</strong>
+            {item.delta}
+          </div>
+          <span className="stats-momentum-sub">{item.sub}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ─── Activity Heatmap (30d Tiles or 90d / 365d Week Matrix + Mood Pixels) ────
 const getHeatLevel = (count) => {
   if (!count || count <= 0) return 0;
   if (count === 1) return 1;
@@ -255,6 +337,14 @@ const getHeatLevel = (count) => {
 export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
   const navigate = useNavigate();
   const [selectedDay, setSelectedDay] = useState(null);
+  const [mode, setMode] = useState('volume'); // 'volume' | 'mood'
+
+  const hasMoods = useMemo(
+    () => days.some((d) => typeof d.mood === 'string' && d.mood.length > 0),
+    [days]
+  );
+
+  const effectiveMode = mode === 'mood' && hasMoods ? 'mood' : 'volume';
 
   const handleDayActivate = (day) => {
     setSelectedDay(day);
@@ -278,6 +368,11 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
 
   const totalWordsInRange = useMemo(
     () => days.reduce((sum, d) => sum + (d.words || 0), 0),
+    [days]
+  );
+
+  const moodsPresent = useMemo(
+    () => Array.from(new Set(days.map((d) => d.mood).filter(Boolean))).slice(0, 8),
     [days]
   );
 
@@ -317,32 +412,82 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
         ? '90-Day Writing Cadence'
         : '30-Day Writing Cadence';
 
+  const getMoodCellStyle = (d) => {
+    if (effectiveMode !== 'mood' || !d.mood) return undefined;
+    const color = MOOD_COLORS[d.mood] || 'var(--gold)';
+    return {
+      backgroundColor: color,
+      borderColor: color,
+      color: '#ffffff',
+    };
+  };
+
   return (
     <div className="stats-panel paper-texture">
       <div className="stats-panel__header">
         <div>
-          <h3 className="stats-panel__title">{titleLabel}</h3>
+          <h3 className="stats-panel__title">
+            {effectiveMode === 'mood' ? `${titleLabel.replace('Writing Cadence', 'Mood in Pixels')}` : titleLabel}
+          </h3>
           <p className="stats-panel__subtitle">
             {activeDaysInRange} active {activeDaysInRange === 1 ? 'day' : 'days'} •{' '}
             {totalWordsInRange.toLocaleString()} words in this window
           </p>
         </div>
 
-        <div
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', color: 'var(--ink-muted)' }}
-          aria-label="Activity intensity legend"
-        >
-          <span>Less</span>
-          {[0, 1, 2, 3].map((lvl) => (
-            <span
-              key={lvl}
-              className="stats-heatmap-cell"
-              data-level={lvl}
-              style={{ width: '11px', height: '11px', borderRadius: '3px', cursor: 'default', pointerEvents: 'none' }}
-              aria-hidden="true"
-            />
-          ))}
-          <span>More (3+)</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          {hasMoods && (
+            <div className="stats-range-group" role="group" aria-label="Heatmap display mode">
+              <button
+                type="button"
+                className="stats-range-btn"
+                aria-pressed={effectiveMode === 'volume'}
+                onClick={() => setMode('volume')}
+              >
+                Volume
+              </button>
+              <button
+                type="button"
+                className="stats-range-btn"
+                aria-pressed={effectiveMode === 'mood'}
+                onClick={() => setMode('mood')}
+              >
+                Mood
+              </button>
+            </div>
+          )}
+
+          {effectiveMode === 'mood' ? (
+            <div className="stats-mood-legend" aria-label="Mood color legend">
+              {moodsPresent.map((m) => (
+                <span key={m} className="stats-mood-legend-item">
+                  <span
+                    className="stats-mood-dot"
+                    style={{ backgroundColor: MOOD_COLORS[m] || 'var(--gold)' }}
+                    aria-hidden="true"
+                  />
+                  {m}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', color: 'var(--ink-muted)' }}
+              aria-label="Activity intensity legend"
+            >
+              <span>Less</span>
+              {[0, 1, 2, 3].map((lvl) => (
+                <span
+                  key={lvl}
+                  className="stats-heatmap-cell"
+                  data-level={lvl}
+                  style={{ width: '11px', height: '11px', borderRadius: '3px', cursor: 'default', pointerEvents: 'none' }}
+                  aria-hidden="true"
+                />
+              ))}
+              <span>More (3+)</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -351,9 +496,10 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
           {days.map((d) => {
             const count = d.count || 0;
             const words = d.words || 0;
-            const level = getHeatLevel(count);
+            const level = effectiveMode === 'mood' && d.mood ? 0 : getHeatLevel(count);
             const isSelected = selectedDay?.date === d.date;
             const dateLabel = formatDate(`${d.date}T00:00:00`, 'SHORT');
+            const moodText = d.mood ? `, mood: ${d.mood}` : '';
 
             return (
               <button
@@ -361,8 +507,9 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
                 type="button"
                 className="stats-heatmap-cell stats-heatmap-cell--30"
                 data-level={level}
+                style={getMoodCellStyle(d)}
                 aria-pressed={isSelected}
-                aria-label={`${dateLabel}: ${count} ${count === 1 ? 'entry' : 'entries'}, ${words} words${count > 0 ? '. Tap to open' : ''}`}
+                aria-label={`${dateLabel}: ${count} ${count === 1 ? 'entry' : 'entries'}, ${words} words${moodText}${count > 0 ? '. Tap to open' : ''}`}
                 onMouseEnter={() => setSelectedDay(d)}
                 onFocus={() => setSelectedDay(d)}
                 onClick={() => handleDayActivate(d)}
@@ -404,9 +551,10 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
                   }
                   const count = cell.count || 0;
                   const words = cell.words || 0;
-                  const level = getHeatLevel(count);
+                  const level = effectiveMode === 'mood' && cell.mood ? 0 : getHeatLevel(count);
                   const isSelected = selectedDay?.date === cell.date;
                   const dateLabel = formatDate(`${cell.date}T00:00:00`, 'SHORT');
+                  const moodText = cell.mood ? `, mood: ${cell.mood}` : '';
 
                   return (
                     <button
@@ -414,8 +562,9 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
                       type="button"
                       className="stats-heatmap-cell stats-heatmap-cell--compact"
                       data-level={level}
+                      style={getMoodCellStyle(cell)}
                       aria-pressed={isSelected}
-                      aria-label={`${dateLabel}: ${count} ${count === 1 ? 'entry' : 'entries'}, ${words} words${count > 0 ? '. Tap to open' : ''}`}
+                      aria-label={`${dateLabel}: ${count} ${count === 1 ? 'entry' : 'entries'}, ${words} words${moodText}${count > 0 ? '. Tap to open' : ''}`}
                       onMouseEnter={() => setSelectedDay(cell)}
                       onFocus={() => setSelectedDay(cell)}
                       onClick={() => handleDayActivate(cell)}
@@ -435,7 +584,7 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
               <strong style={{ color: 'var(--ink)' }}>{formatDate(`${selectedDay.date}T00:00:00`, 'DISPLAY')}:</strong>{' '}
               {selectedDay.count === 0
                 ? 'No entries recorded'
-                : `${selectedDay.count} ${selectedDay.count === 1 ? 'entry' : 'entries'} • ${(selectedDay.words || 0).toLocaleString()} words`}
+                : `${selectedDay.count} ${selectedDay.count === 1 ? 'entry' : 'entries'} • ${(selectedDay.words || 0).toLocaleString()} words${selectedDay.mood ? ` • ${selectedDay.mood}` : ''}`}
             </span>
             {selectedDay.count > 0 && (
               <Link to={getDayTargetUrl(selectedDay)} className="stats-cta-link">
@@ -444,7 +593,7 @@ export const ActivityHeatmap = ({ days = [], range = '30d' }) => {
             )}
           </>
         ) : (
-          <span>Tap any active day to open its entry, or hover to inspect word count</span>
+          <span>Tap any active day to open its entry, or hover to inspect word count{hasMoods ? ' & mood' : ''}</span>
         )}
       </div>
     </div>
@@ -636,31 +785,54 @@ export const WritingTrendChart = ({ months = [] }) => {
   );
 };
 
-// ─── Writing Rhythm: Time of Day & Day of Week ────────────────────────────────
-export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = '', peakDayLabel = '' }) => {
+// ─── Writing Rhythm: Time of Day & Day of Week (Entries vs Avg Words) ────────
+export const WritingRhythm = ({
+  timeOfDay = {},
+  timeOfDayWords = {},
+  dayOfWeek = {},
+  dayOfWeekWords = {},
+  peakHourLabel = '',
+  peakDayLabel = '',
+}) => {
   const [hoveredDow, setHoveredDow] = useState(null);
+  const [metric, setMetric] = useState('count'); // 'count' | 'avgWords'
+
+  const hasWordData =
+    Object.values(timeOfDayWords || {}).some((v) => v > 0) ||
+    Object.values(dayOfWeekWords || {}).some((v) => v > 0);
+  const activeMetric = metric === 'avgWords' && hasWordData ? 'avgWords' : 'count';
 
   const timeBuckets = [
-    { key: 'morning', label: 'Dawn & Morning', time: '5 AM – 12 PM', icon: Sunrise, count: timeOfDay.morning || 0 },
-    { key: 'afternoon', label: 'Afternoon', time: '12 PM – 5 PM', icon: Sun, count: timeOfDay.afternoon || 0 },
-    { key: 'evening', label: 'Evening Dusk', time: '5 PM – 9 PM', icon: Sunset, count: timeOfDay.evening || 0 },
-    { key: 'night', label: 'Night Owl', time: '9 PM – 5 AM', icon: Moon, count: timeOfDay.night || 0 },
-  ];
+    { key: 'morning', label: 'Dawn & Morning', time: '5 AM – 12 PM', icon: Sunrise, count: timeOfDay.morning || 0, words: timeOfDayWords.morning || 0 },
+    { key: 'afternoon', label: 'Afternoon', time: '12 PM – 5 PM', icon: Sun, count: timeOfDay.afternoon || 0, words: timeOfDayWords.afternoon || 0 },
+    { key: 'evening', label: 'Evening Dusk', time: '5 PM – 9 PM', icon: Sunset, count: timeOfDay.evening || 0, words: timeOfDayWords.evening || 0 },
+    { key: 'night', label: 'Night Owl', time: '9 PM – 5 AM', icon: Moon, count: timeOfDay.night || 0, words: timeOfDayWords.night || 0 },
+  ].map((b) => ({
+    ...b,
+    avgWords: b.count > 0 ? Math.round(b.words / b.count) : 0,
+  }));
 
   const totalTimeEntries = timeBuckets.reduce((acc, t) => acc + t.count, 0);
+  const maxTimeAvg = Math.max(...timeBuckets.map((t) => t.avgWords), 1);
 
   const daysList = [
-    { label: 'Sun', full: 'Sunday', count: dayOfWeek.Sun || 0 },
-    { label: 'Mon', full: 'Monday', count: dayOfWeek.Mon || 0 },
-    { label: 'Tue', full: 'Tuesday', count: dayOfWeek.Tue || 0 },
-    { label: 'Wed', full: 'Wednesday', count: dayOfWeek.Wed || 0 },
-    { label: 'Thu', full: 'Thursday', count: dayOfWeek.Thu || 0 },
-    { label: 'Fri', full: 'Friday', count: dayOfWeek.Fri || 0 },
-    { label: 'Sat', full: 'Saturday', count: dayOfWeek.Sat || 0 },
-  ];
+    { label: 'Sun', full: 'Sunday', count: dayOfWeek.Sun || 0, words: dayOfWeekWords.Sun || 0 },
+    { label: 'Mon', full: 'Monday', count: dayOfWeek.Mon || 0, words: dayOfWeekWords.Mon || 0 },
+    { label: 'Tue', full: 'Tuesday', count: dayOfWeek.Tue || 0, words: dayOfWeekWords.Tue || 0 },
+    { label: 'Wed', full: 'Wednesday', count: dayOfWeek.Wed || 0, words: dayOfWeekWords.Wed || 0 },
+    { label: 'Thu', full: 'Thursday', count: dayOfWeek.Thu || 0, words: dayOfWeekWords.Thu || 0 },
+    { label: 'Fri', full: 'Friday', count: dayOfWeek.Fri || 0, words: dayOfWeekWords.Fri || 0 },
+    { label: 'Sat', full: 'Saturday', count: dayOfWeek.Sat || 0, words: dayOfWeekWords.Sat || 0 },
+  ].map((d) => ({
+    ...d,
+    avgWords: d.count > 0 ? Math.round(d.words / d.count) : 0,
+  }));
 
   const totalDowEntries = daysList.reduce((acc, d) => acc + d.count, 0);
-  const maxDayCount = Math.max(...daysList.map((d) => d.count), 1);
+  const maxDayMetric = Math.max(...daysList.map((d) => (activeMetric === 'avgWords' ? d.avgWords : d.count)), 1);
+
+  const peakTimeAvg = [...timeBuckets].sort((a, b) => b.avgWords - a.avgWords)[0];
+  const peakDayAvg = [...daysList].sort((a, b) => b.avgWords - a.avgWords)[0];
 
   return (
     <div className="stats-two-col">
@@ -668,34 +840,74 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
       <div className="stats-panel paper-texture">
         <div>
           <div className="stats-panel__header" style={{ marginBottom: '14px' }}>
-            <h3 className="stats-panel__title">Reflection Hours</h3>
-            <span style={{ fontSize: '0.73rem', color: 'var(--gold)', fontWeight: 600 }}>
-              {peakHourLabel}
-            </span>
+            <div>
+              <h3 className="stats-panel__title">Reflection Hours</h3>
+              <span style={{ fontSize: '0.72rem', color: 'var(--gold)', fontWeight: 600 }}>
+                {activeMetric === 'avgWords'
+                  ? peakTimeAvg?.avgWords > 0
+                    ? `Deepest in ${peakTimeAvg.label.split(' ')[0]} (~${peakTimeAvg.avgWords}w)`
+                    : 'Anytime'
+                  : peakHourLabel}
+              </span>
+            </div>
+
+            {hasWordData && (
+              <div className="stats-range-group" role="group" aria-label="Rhythm metric">
+                <button
+                  type="button"
+                  className="stats-range-btn"
+                  aria-pressed={activeMetric === 'count'}
+                  onClick={() => setMetric('count')}
+                >
+                  Entries
+                </button>
+                <button
+                  type="button"
+                  className="stats-range-btn"
+                  aria-pressed={activeMetric === 'avgWords'}
+                  onClick={() => setMetric('avgWords')}
+                >
+                  Depth
+                </button>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
             {timeBuckets.map((bucket) => {
               const Icon = bucket.icon;
-              const pct = totalTimeEntries > 0 ? Math.round((bucket.count / totalTimeEntries) * 100) : 0;
+              const pct =
+                activeMetric === 'avgWords'
+                  ? Math.round((bucket.avgWords / maxTimeAvg) * 100)
+                  : totalTimeEntries > 0
+                    ? Math.round((bucket.count / totalTimeEntries) * 100)
+                    : 0;
 
               return (
                 <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.77rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.77rem', gap: '8px' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--ink)', fontWeight: 500 }}>
                       <Icon size={14} style={{ color: 'var(--gold)' }} aria-hidden="true" />
                       {bucket.label}
                       <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>({bucket.time})</span>
                     </span>
-                    <span style={{ color: 'var(--ink-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                      <strong style={{ color: 'var(--ink)' }}>{bucket.count}</strong> ({pct}%)
+                    <span style={{ color: 'var(--ink-muted)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                      {activeMetric === 'avgWords' ? (
+                        <>
+                          <strong style={{ color: 'var(--ink)' }}>{bucket.avgWords.toLocaleString()}w</strong> avg
+                        </>
+                      ) : (
+                        <>
+                          <strong style={{ color: 'var(--ink)' }}>{bucket.count}</strong> ({pct}%)
+                        </>
+                      )}
                     </span>
                   </div>
 
                   <div
                     className="stats-progress-track"
                     role="progressbar"
-                    aria-label={`${bucket.label} writing share`}
+                    aria-label={`${bucket.label} writing ${activeMetric === 'avgWords' ? 'depth' : 'share'}`}
                     aria-valuenow={pct}
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -719,7 +931,9 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
             fontStyle: 'italic',
           }}
         >
-          Based on the local timestamps of your writing sessions.
+          {activeMetric === 'avgWords'
+            ? 'Average words written per entry during each window of your day.'
+            : 'Based on the local timestamps of your writing sessions.'}
         </p>
       </div>
 
@@ -727,16 +941,23 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
       <div className="stats-panel paper-texture">
         <div>
           <div className="stats-panel__header" style={{ marginBottom: '14px' }}>
-            <h3 className="stats-panel__title">Weekly Cadence</h3>
-            <span style={{ fontSize: '0.73rem', color: 'var(--gold)', fontWeight: 600 }}>
-              {peakDayLabel}
-            </span>
+            <div>
+              <h3 className="stats-panel__title">Weekly Cadence</h3>
+              <span style={{ fontSize: '0.72rem', color: 'var(--gold)', fontWeight: 600 }}>
+                {activeMetric === 'avgWords'
+                  ? peakDayAvg?.avgWords > 0
+                    ? `Deepest on ${peakDayAvg.label}s (~${peakDayAvg.avgWords}w)`
+                    : 'Balanced'
+                  : peakDayLabel}
+              </span>
+            </div>
           </div>
 
           <div className="stats-dow-grid" role="group" aria-label="Entries by day of week">
             {daysList.map((d) => {
-              const heightPct = Math.round((d.count / maxDayCount) * 100);
-              const isPeak = d.count === maxDayCount && d.count > 0;
+              const value = activeMetric === 'avgWords' ? d.avgWords : d.count;
+              const heightPct = Math.round((value / maxDayMetric) * 100);
+              const isPeak = value === maxDayMetric && value > 0;
               const isActive = hoveredDow?.label === d.label;
 
               return (
@@ -744,7 +965,7 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
                   key={d.label}
                   type="button"
                   className="stats-dow-col"
-                  aria-label={`${d.full}: ${d.count} ${d.count === 1 ? 'entry' : 'entries'}`}
+                  aria-label={`${d.full}: ${d.count} ${d.count === 1 ? 'entry' : 'entries'}, ${d.avgWords} average words`}
                   onMouseEnter={() => setHoveredDow(d)}
                   onMouseLeave={() => setHoveredDow(null)}
                   onFocus={() => setHoveredDow(d)}
@@ -752,13 +973,13 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
                 >
                   <span
                     style={{
-                      fontSize: '0.66rem',
+                      fontSize: '0.64rem',
                       fontWeight: 600,
                       fontVariantNumeric: 'tabular-nums',
                       color: isPeak || isActive ? 'var(--gold)' : 'var(--ink-muted)',
                     }}
                   >
-                    {d.count}
+                    {activeMetric === 'avgWords' ? `${d.avgWords}w` : d.count}
                   </span>
 
                   <div
@@ -806,7 +1027,8 @@ export const WritingRhythm = ({ timeOfDay = {}, dayOfWeek = {}, peakHourLabel = 
             <>
               <strong style={{ color: 'var(--ink)' }}>{hoveredDow.full}:</strong>{' '}
               {hoveredDow.count} {hoveredDow.count === 1 ? 'entry' : 'entries'} (
-              {totalDowEntries > 0 ? Math.round((hoveredDow.count / totalDowEntries) * 100) : 0}% of total)
+              {totalDowEntries > 0 ? Math.round((hoveredDow.count / totalDowEntries) * 100) : 0}% share)
+              {hoveredDow.count > 0 ? ` • ~${hoveredDow.avgWords.toLocaleString()}w avg` : ''}
             </>
           ) : (
             'Which days invite your deepest contemplation.'
@@ -891,10 +1113,11 @@ export const CategoryBreakdown = ({ categories = [], totalEntries = 0, onSelectT
 );
 
 // ─── Milestones Progress Bar ──────────────────────────────────────────────────
-export const MilestoneTracker = ({ totalEntries = 0, totalWords = 0, streak = 0 }) => {
+export const MilestoneTracker = ({ totalEntries = 0, totalWords = 0, streak = 0, longestStreak = 0 }) => {
+  const bestStreak = Math.max(streak, longestStreak || 0);
   const entryGoal = getMilestoneProgress(totalEntries, [10, 50, 100, 250, 500, 1000, 2500, 5000]);
   const wordGoal = getMilestoneProgress(totalWords, [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000]);
-  const streakGoal = getMilestoneProgress(streak, [7, 14, 30, 60, 100, 365, 730, 1000]);
+  const streakGoal = getMilestoneProgress(bestStreak, [7, 14, 30, 60, 100, 365, 730, 1000]);
 
   const tracks = [
     {
@@ -925,13 +1148,13 @@ export const MilestoneTracker = ({ totalEntries = 0, totalWords = 0, streak = 0 
       key: 'streak',
       label: streakGoal.maxed ? 'Enduring Habit (1,000+ Days)' : `Streak Target: ${streakGoal.nextTarget.toLocaleString()} Days`,
       stat: streakGoal.maxed
-        ? `${streak.toLocaleString()} days (100%)`
-        : `${streak.toLocaleString()} / ${streakGoal.nextTarget.toLocaleString()} (${streakGoal.pct}%)`,
+        ? `${bestStreak.toLocaleString()} days (100%)`
+        : `${bestStreak.toLocaleString()} / ${streakGoal.nextTarget.toLocaleString()} (${streakGoal.pct}%)`,
       pct: streakGoal.pct,
       color: 'var(--success)',
       hint: streakGoal.maxed
         ? 'An unbroken legacy of quiet reflection!'
-        : `${streakGoal.remaining.toLocaleString()} more ${streakGoal.remaining === 1 ? 'day' : 'days'} to reach this consistency milestone.`,
+        : `${streakGoal.remaining.toLocaleString()} more ${streakGoal.remaining === 1 ? 'day' : 'days'} to beat your all-time milestone.`,
     },
   ];
 
@@ -1068,3 +1291,231 @@ export const ThemesAndSpotlight = ({ topTags = [], longestEntry = null }) => (
     </div>
   </div>
 );
+
+// ─── Mood Landscape & Emotional Correlations ──────────────────────────────────
+export const MoodLandscape = ({ byMood = [], moodTaggedCount = 0, totalEntries = 0 }) => {
+  const totalTagged = byMood.reduce((acc, m) => acc + (m.count || 0), 0);
+  const deepestMood = [...byMood].sort((a, b) => (b.avgWords || 0) - (a.avgWords || 0))[0];
+  const pctTracked = totalEntries > 0 ? Math.round((moodTaggedCount / totalEntries) * 100) : 0;
+
+  return (
+    <div className="stats-panel paper-texture">
+      <div>
+        <div className="stats-panel__header">
+          <div>
+            <h3 className="stats-panel__title">Mood Landscape</h3>
+            <p className="stats-panel__subtitle">
+              {totalTagged > 0
+                ? `${moodTaggedCount} of ${totalEntries} entries mood-tagged (${pctTracked}%)`
+                : 'Confirmed feelings & how deeply you write in each mood'}
+            </p>
+          </div>
+          <Heart size={17} style={{ color: 'var(--gold)' }} aria-hidden="true" />
+        </div>
+
+        {byMood.length === 0 ? (
+          <div className="stats-empty-inline">
+            <p style={{ margin: '0 0 10px', fontSize: '0.82rem', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+              Tap the mood pill below your draft in the editor to confirm how an entry feels. Over time, your emotional patterns and word-count correlations appear right here — privately on your account.
+            </p>
+            <Link to="/dashboard" className="stats-cta-link">
+              <Feather size={11} aria-hidden="true" /> Write &amp; tag a mood
+            </Link>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+            {byMood.map((item) => {
+              const pct = totalTagged > 0 ? Math.round((item.count / totalTagged) * 100) : 0;
+              const color = MOOD_COLORS[item.mood] || 'var(--gold)';
+              return (
+                <div key={item.mood} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem', gap: '8px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--ink)' }}>
+                      <span className="stats-mood-dot" style={{ backgroundColor: color }} aria-hidden="true" />
+                      {item.mood}
+                    </span>
+                    <span style={{ color: 'var(--ink-muted)', fontVariantNumeric: 'tabular-nums', fontSize: '0.73rem' }}>
+                      <strong style={{ color: 'var(--ink)' }}>{item.count}</strong> ({pct}%) • ~{item.avgWords.toLocaleString()}w avg
+                    </span>
+                  </div>
+                  <div className="stats-progress-track">
+                    <div
+                      className="stats-progress-fill"
+                      style={{ width: `${Math.max(pct, item.count > 0 ? 4 : 0)}%`, backgroundColor: color }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {deepestMood && deepestMood.count >= 1 && (
+        <p
+          style={{
+            margin: '14px 0 0',
+            paddingTop: '10px',
+            borderTop: '1px solid var(--border)',
+            fontSize: '0.73rem',
+            color: 'var(--ink-muted)',
+            fontStyle: 'italic',
+          }}
+        >
+          You write longest when feeling <strong style={{ color: 'var(--ink)' }}>{deepestMood.mood}</strong> (~{deepestMood.avgWords.toLocaleString()} words/entry).
+        </p>
+      )}
+    </div>
+  );
+};
+
+// ─── Entry Depth Histogram & Honest Journal Snapshot ──────────────────────────
+export const WritingDepthPanel = ({
+  lengthBuckets = [],
+  totalEntries = 0,
+  medianWords = 0,
+  pagesEquivalent = 0,
+  daysSinceLastEntry = null,
+  longestGapDays = 0,
+  taggedPct = 0,
+  moodTaggedPct = 0,
+}) => {
+  const maxCount = Math.max(...lengthBuckets.map((b) => b.count || 0), 1);
+  const lastWriteLabel =
+    daysSinceLastEntry === null
+      ? '—'
+      : daysSinceLastEntry === 0
+        ? 'Today'
+        : daysSinceLastEntry === 1
+          ? 'Yesterday'
+          : `${daysSinceLastEntry}d ago`;
+
+  return (
+    <div className="stats-panel paper-texture">
+      <div>
+        <div className="stats-panel__header">
+          <div>
+            <h3 className="stats-panel__title">Writing Depth &amp; Snapshot</h3>
+            <p className="stats-panel__subtitle">Entry length distribution and honest baseline records</p>
+          </div>
+          <BarChart3 size={17} style={{ color: 'var(--gold)' }} aria-hidden="true" />
+        </div>
+
+        <div className="stats-depth-grid" role="group" aria-label="Entry length distribution">
+          {lengthBuckets.map((b) => {
+            const pctHeight = Math.round(((b.count || 0) / maxCount) * 100);
+            const share = totalEntries > 0 ? Math.round(((b.count || 0) / totalEntries) * 100) : 0;
+            return (
+              <div key={b.id} className="stats-depth-col" title={`${b.label} (${b.range}): ${b.count} entries (${share}%)`}>
+                <span className="stats-depth-count">{b.count}</span>
+                <div className="stats-depth-track">
+                  <div
+                    className="stats-depth-bar"
+                    style={{ height: `${b.count > 0 ? Math.max(pctHeight, 10) : 4}%`, opacity: b.count > 0 ? 1 : 0.35 }}
+                  />
+                </div>
+                <span className="stats-depth-label">{b.range}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="stats-snapshot-grid">
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Median Length</span>
+            <strong className="stats-snapshot-val">{medianWords.toLocaleString()}w</strong>
+          </div>
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Book Pages (~250w)</span>
+            <strong className="stats-snapshot-val">~{pagesEquivalent.toLocaleString()}</strong>
+          </div>
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Last Entry</span>
+            <strong className="stats-snapshot-val">{lastWriteLabel}</strong>
+          </div>
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Longest Pause</span>
+            <strong className="stats-snapshot-val">{longestGapDays}d</strong>
+          </div>
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Tagged Entries</span>
+            <strong className="stats-snapshot-val">{taggedPct}%</strong>
+          </div>
+          <div className="stats-snapshot-cell">
+            <span className="stats-snapshot-label">Mood Tagged</span>
+            <strong className="stats-snapshot-val">{moodTaggedPct}%</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Personal Writing Profile & Smart Factual Insights ───────────────────────
+const LANG_LABELS = {
+  'hi-Latn': 'Hinglish',
+  en: 'English',
+  hi: 'Hindi (Devanagari)',
+  ur: 'Urdu',
+  ar: 'Arabic',
+  mixed: 'Multilingual',
+};
+
+export const PersonalMirrorCard = ({ profile = null, voiceBrainCount = 0, insights = [] }) => {
+  const entryCount = Number(profile?.baseline?.entryCount) || 0;
+  const langLabel = LANG_LABELS[profile?.detectedLang] || 'Multilingual';
+  const themes = Array.isArray(profile?.personalThemes) ? profile.personalThemes.slice(0, 6) : [];
+  const isPersonalized = entryCount >= 15;
+
+  return (
+    <div className="stats-panel stats-mirror paper-texture">
+      <div className="stats-panel__header">
+        <div>
+          <h3 className="stats-panel__title">Personal Writing Mirror</h3>
+          <p className="stats-panel__subtitle">
+            Private, rule-based observations built only from your own journal
+          </p>
+        </div>
+        <Brain size={17} style={{ color: 'var(--gold)' }} aria-hidden="true" />
+      </div>
+
+      <div className="stats-mirror-pills">
+        <span className="stats-card__badge">Voice: {langLabel}</span>
+        <span className="stats-card__badge">
+          {isPersonalized ? 'Baseline Personalized' : `Calibrating (${entryCount}/15)`}
+        </span>
+        <span className="stats-card__badge">
+          Voice Brain: {voiceBrainCount.toLocaleString()} words
+        </span>
+      </div>
+
+      {themes.length > 0 && (
+        <div className="stats-mirror-themes">
+          <span className="stats-mirror-themes-label">Your recurring words:</span>
+          <div className="stats-tags-cloud">
+            {themes.map((t) => (
+              <Link
+                key={t}
+                to={`/entries?q=${encodeURIComponent(t)}`}
+                className="stats-tag-pill"
+              >
+                {t}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {insights.length > 0 && (
+        <ul className="stats-insights-list">
+          {insights.map((text, idx) => (
+            <li key={idx} className="stats-insights-item">
+              <Sparkles size={13} style={{ color: 'var(--gold)', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};

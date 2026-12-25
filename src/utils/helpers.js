@@ -92,6 +92,21 @@ export const truncate = (text, length = 150) => {
   return text.substring(0, length).trim() + '...';
 };
 
+const SENSITIVE_TAG_SET = new Set([
+  'sensitive',
+  'heavy',
+  'tw',
+  'cw',
+  'trigger-warning',
+  'mental-health',
+  'distressing',
+]);
+
+export const isSensitiveEntry = (entry) => {
+  if (!entry || !Array.isArray(entry.tags)) return false;
+  return entry.tags.some((t) => SENSITIVE_TAG_SET.has(String(t || '').trim().toLowerCase().replace(/^#+/, '')));
+};
+
 export const countWords = (text) => {
   if (!text || typeof text !== 'string') return 0;
   return text.trim().split(/\s+/).filter(Boolean).length;

@@ -1,9 +1,11 @@
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen, Eye, Feather, LockKeyhole, ArrowRight,
-  Sparkles, ShieldCheck, Quote, Clock, Compass, ChevronDown
+  Sparkles, ShieldCheck, Quote, Clock, Compass, ChevronDown, X
 } from 'lucide-react';
 import favicon from '../assets/favicon.png';
+import { ENTRY_TYPES, EXPLORE_MOODS } from '../constants';
 import { usePublicEntries } from '../hooks/usePublicEntries';
 import { PublicEntryCard } from '../components/visitor/PublicEntryCard';
 import { LoadingState } from '../components/ui/LoadingState';
@@ -30,13 +32,79 @@ const VALUES = [
   },
 ];
 
+const blendShowcaseEntries = (list, maxCount = 6) => {
+  if (!Array.isArray(list) || list.length <= maxCount) return list || [];
+  const buckets = new Map();
+  for (const item of list) {
+    const key = (item?.type || 'diary').toLowerCase();
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+  const result = [];
+  const bucketList = [...buckets.values()];
+  let round = 0;
+  while (result.length < maxCount) {
+    let added = false;
+    for (const bucket of bucketList) {
+      if (bucket[round]) {
+        result.push(bucket[round]);
+        added = true;
+        if (result.length >= maxCount) break;
+      }
+    }
+    if (!added) break;
+    round += 1;
+  }
+  return result;
+};
+
 export const VisitorHome = () => {
   useSEO({
     title: 'Khamosh Alfaaz — A Quiet Anonymous Digital Diary',
     description: 'A quiet, anonymous digital diary for writing, preserving, and finding personal thoughts without judgment.',
     canonicalUrl: 'https://khamosh-alfaaz-client.vercel.app/',
   });
-  const { entries, loading } = usePublicEntries({ limit: 6, sort: 'newest' });
+  const [activeMood, setActiveMood] = useState('');
+  const [activeType, setActiveType] = useState('');
+  const selectedMood = useMemo(
+    () => EXPLORE_MOODS.find((m) => m.value === activeMood) || null,
+    [activeMood],
+  );
+  const { entries: rawEntries, loading, setFilters } = usePublicEntries({ limit: 24, sort: 'newest' });
+
+  const entries = useMemo(() => {
+    if (activeMood || activeType) return (rawEntries || []).slice(0, 6);
+    return blendShowcaseEntries(rawEntries, 6);
+  }, [rawEntries, activeMood, activeType]);
+
+  const applyInlineFilters = (nextMood, nextType) => {
+    const moodObj = EXPLORE_MOODS.find((m) => m.value === nextMood) || null;
+    setFilters({
+      search: moodObj?.query || undefined,
+      type: nextType || undefined,
+      cursor: undefined,
+    });
+  };
+
+  const handleMoodClick = (value) => {
+    const next = value === activeMood ? '' : value;
+    setActiveMood(next);
+    applyInlineFilters(next, activeType);
+  };
+
+  const handleTypeClick = (value) => {
+    const next = value === activeType ? '' : value;
+    setActiveType(next);
+    applyInlineFilters(activeMood, next);
+  };
+
+  const exploreHref = useMemo(() => {
+    const q = new URLSearchParams();
+    if (activeMood) q.set('mood', activeMood);
+    if (activeType) q.set('type', activeType);
+    const qs = q.toString();
+    return qs ? `/explore?${qs}` : '/explore';
+  }, [activeMood, activeType]);
 
   return (
     <div className="visitor-home" style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(32px, 4vw, 44px)' }}>
@@ -71,7 +139,7 @@ export const VisitorHome = () => {
             border: '1px solid var(--border)',
             boxShadow: '0 12px 40px -6px rgba(0, 0, 0, 0.32)',
             width: '100%',
-            maxWidth: '1040px',
+            maxWidth: '100%',
             minHeight: 'calc(100dvh - clamp(64px, 9vh, 96px))',
             boxSizing: 'border-box',
           }}
@@ -416,7 +484,7 @@ export const VisitorHome = () => {
           </div>
 
           <Link
-            to="/explore"
+            to={exploreHref}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -444,6 +512,119 @@ export const VisitorHome = () => {
             <ArrowRight size={13} />
           </Link>
         </header>
+
+        {/* Instant same-page Explore filters (Mood + Type) */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '7px' }} aria-label="Filter by mood">
+            {EXPLORE_MOODS.map((mood) => {
+              const active = activeMood === mood.value;
+              return (
+                <button
+                  key={mood.value}
+                  type="button"
+                  onClick={() => handleMoodClick(mood.value)}
+                  aria-pressed={active}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '5px 12px',
+                    borderRadius: '9999px',
+                    border: active ? '1px solid var(--gold)' : '1px solid var(--border)',
+                    backgroundColor: active ? 'rgba(216,168,91,0.18)' : 'var(--paper)',
+                    color: active ? 'var(--gold)' : 'var(--ink)',
+                    fontSize: '0.78rem',
+                    fontFamily: 'var(--font-family-heading)',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                    transition: 'all 0.16s ease',
+                  }}
+                >
+                  <span>{mood.label}</span>
+                  <span style={{ fontSize: '0.68rem', fontFamily: 'var(--font-family-ui)', opacity: 0.68, fontWeight: 400 }}>
+                    {mood.subtitle}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }} aria-label="Filter by type">
+            <button
+              type="button"
+              onClick={() => handleTypeClick('')}
+              aria-pressed={!activeType}
+              style={{
+                padding: '4px 11px',
+                borderRadius: '9999px',
+                border: '1px solid var(--border)',
+                backgroundColor: !activeType ? 'rgba(216,168,91,0.16)' : 'var(--input-bg)',
+                color: !activeType ? 'var(--gold)' : 'var(--ink-muted)',
+                fontSize: '0.74rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              All
+            </button>
+            {ENTRY_TYPES.slice(0, 6).map((t) => {
+              const active = activeType === t.value;
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => handleTypeClick(t.value)}
+                  aria-pressed={active}
+                  style={{
+                    padding: '4px 11px',
+                    borderRadius: '9999px',
+                    border: active ? '1px solid var(--gold)' : '1px solid var(--border)',
+                    backgroundColor: active ? 'rgba(216,168,91,0.16)' : 'var(--input-bg)',
+                    color: active ? 'var(--gold)' : 'var(--ink-muted)',
+                    fontSize: '0.74rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+            {(activeMood || activeType) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveMood('');
+                  setActiveType('');
+                  applyInlineFilters('', '');
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  marginLeft: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--gold)',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={12} />
+                <span>Clear</span>
+              </button>
+            )}
+          </div>
+        </div>
 
         {loading && entries.length === 0 ? (
           <LoadingState message="Opening the quiet pages..." centered={false} />
@@ -487,8 +668,8 @@ export const VisitorHome = () => {
             className="public-grid"
             style={{
               display: 'grid',
-              gap: '16px',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
+              gap: '18px',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 310px), 1fr))',
               alignItems: 'stretch',
             }}
           >
@@ -500,7 +681,7 @@ export const VisitorHome = () => {
 
         <div style={{ textAlign: 'center', marginTop: '6px' }}>
           <Link
-            to="/explore"
+            to={exploreHref}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -524,7 +705,11 @@ export const VisitorHome = () => {
               e.currentTarget.style.transform = 'translateY(0)';
             }}
           >
-            <span>Wander all public memories in Explore</span>
+            <span>
+              {selectedMood || activeType
+                ? `See all matching entries in Explore`
+                : 'Open full searchable Explore archive'}
+            </span>
             <ArrowRight size={14} />
           </Link>
         </div>

@@ -83,6 +83,7 @@ export const API_ENDPOINTS = {
   SESSION_USERNAME: '/api/session/username',
   SESSION_LOGIN: '/api/session/login',
   SESSION_NAME: '/api/session/name',
+  SESSION_WRITING_PROFILE: '/api/session/writing-profile',
   SESSION_DELETE: '/api/session',
   ENTRIES: '/api/entries',
   ENTRY: (id) => `/api/entries/${id}`,

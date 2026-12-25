@@ -19,6 +19,13 @@ import {
   appendTranscriptToContent,
   smartPunctuateText,
 } from '../../utils/audioUtils';
+import { getVoiceBrainStats, resetVoiceBrain } from '../../utils/voiceBrain';
+import {
+  getPreferredVoiceLang,
+  setPreferredVoiceLang,
+  scheduleWritingProfileSync,
+} from '../../utils/writingProfile';
+import { sessionApi } from '../../services/api';
 
 /**
  * VoiceWritingToolbar
@@ -34,22 +41,50 @@ import {
 export const VoiceWritingToolbar = ({
   content = '',
   onContentChange,
+  onVoiceInsert,
   onAudioSave,
   className = '',
 }) => {
-  const [selectedLang, setSelectedLang] = useState('en-US');
+  const [selectedLang, setSelectedLang] = useState(() => {
+    if (typeof window === 'undefined') return 'hi-Latn';
+    return getPreferredVoiceLang();
+  });
+  const [matchUserStyle, setMatchUserStyle] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('ka_voice_match_style');
+    return saved === null ? true : saved === 'true';
+  });
   const [autoInsert, setAutoInsert] = useState(true);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showTips, setShowTips] = useState(false);
+  const [brainStats, setBrainStats] = useState(() => getVoiceBrainStats());
   const [showAudioPreview, setShowAudioPreview] = useState(false);
   const [audioUrlCached, setAudioUrlCached] = useState(null);
 
   const langMenuRef = useRef(null);
   const contentRef = useRef(content);
+  const matchStyleRef = useRef(matchUserStyle);
 
   useEffect(() => {
     contentRef.current = content;
   }, [content]);
+
+  useEffect(() => {
+    matchStyleRef.current = matchUserStyle;
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem('ka_voice_match_style', String(matchUserStyle)); } catch {}
+    }
+  }, [matchUserStyle]);
+
+  // Refresh user-scoped Voice Brain stats & language when account/profile updates
+  useEffect(() => {
+    const syncFromProfile = () => {
+      setBrainStats(getVoiceBrainStats());
+      setSelectedLang(getPreferredVoiceLang());
+    };
+    window.addEventListener('writing-profile-updated', syncFromProfile);
+    return () => window.removeEventListener('writing-profile-updated', syncFromProfile);
+  }, []);
 
   // Handle outside click to close language dropdown
   useEffect(() => {
@@ -92,9 +127,21 @@ export const VoiceWritingToolbar = ({
     recordAudio: Boolean(onAudioSave),
     onFinalTranscriptChunk: (chunk) => {
       if (autoInsert && onContentChange && chunk) {
-        const nextContent = appendTranscriptToContent(contentRef.current, chunk);
-        if (nextContent !== contentRef.current) {
+        const prevContent = contentRef.current;
+        const nextContent = appendTranscriptToContent(prevContent, chunk, {
+          matchUserStyle: matchStyleRef.current,
+          language: selectedLang,
+        });
+        if (nextContent !== prevContent) {
           onContentChange(nextContent);
+          if (onVoiceInsert) {
+            const insertedChunk = nextContent.startsWith(prevContent)
+              ? nextContent.slice(prevContent.length).trim()
+              : chunk;
+            const prefixEnd = insertedChunk ? nextContent.lastIndexOf(insertedChunk) : -1;
+            const prefix = prefixEnd >= 0 ? nextContent.slice(0, prefixEnd) : prevContent;
+            onVoiceInsert({ prevContent, prefix, insertedChunk, nextContent });
+          }
         }
       }
     },
@@ -122,6 +169,8 @@ export const VoiceWritingToolbar = ({
 
   const handleLanguageSelect = (code) => {
     setSelectedLang(code);
+    setPreferredVoiceLang(code);
+    scheduleWritingProfileSync(sessionApi);
     changeLanguage(code);
     setShowLangMenu(false);
   };
@@ -282,7 +331,10 @@ export const VoiceWritingToolbar = ({
           <button
             type="button"
             className={`voice-tool-btn ${showTips ? 'active' : ''}`}
-            onClick={() => setShowTips((prev) => !prev)}
+            onClick={() => {
+              setBrainStats(getVoiceBrainStats());
+              setShowTips((prev) => !prev);
+            }}
             title="Speech to Text Tips & Smart Punctuation Guide"
             aria-label="Voice dictation help"
           >
@@ -392,6 +444,65 @@ export const VoiceWritingToolbar = ({
             <div className="tip-chip">"Period" / "Full stop" → <strong>.</strong> / <strong>।</strong> / <strong>۔</strong></div>
             <div className="tip-chip">"Comma" / "Interjection" → <strong>,</strong> / <strong>،</strong></div>
             <div className="tip-chip">"New line" → <strong>↵</strong></div>
+          </div>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              marginTop: '10px',
+              fontSize: '0.78rem',
+              color: 'var(--ink)',
+              cursor: 'pointer',
+              userSelect: 'none',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={matchUserStyle}
+              onChange={(e) => setMatchUserStyle(e.target.checked)}
+              style={{ accentColor: 'var(--gold)', cursor: 'pointer' }}
+            />
+            <span>Match my writing style (learns spelling choices like <em>nhi/nahi</em> &amp; adds paragraph breaks on time shifts)</span>
+          </label>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
+              marginTop: '8px',
+              paddingTop: '8px',
+              borderTop: '1px solid var(--border)',
+              fontSize: '0.74rem',
+              color: 'var(--ink-muted)',
+            }}
+          >
+            <span>
+              <strong>Voice Brain:</strong> {brainStats.totalWords} personal {brainStats.totalWords === 1 ? 'word' : 'words'} learned locally
+            </span>
+            {brainStats.totalWords > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  resetVoiceBrain();
+                  setBrainStats(getVoiceBrainStats());
+                  scheduleWritingProfileSync(sessionApi, { immediate: true });
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--gold)',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Reset brain
+              </button>
+            )}
           </div>
         </div>
       )}

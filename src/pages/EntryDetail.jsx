@@ -15,7 +15,7 @@ import { useToast } from '../context/ToastContext';
 import {
   Edit3, Trash2, Star, Pin, ArrowLeft, ArrowRight,
   Calendar, BookOpen, Globe, Lock, Download, ChevronDown,
-  Copy, Check, Clock, Feather, Compass, FileText
+  Copy, Check, Clock, Feather, Compass, FileText, Sparkles
 } from 'lucide-react';
 
 export const EntryDetail = () => {
@@ -256,6 +256,12 @@ export const EntryDetail = () => {
           {entry.isFavorite && (
             <span className="entry-detail-status-pill">
               <Star size={11} fill="currentColor" /> Favorite
+            </span>
+          )}
+
+          {entry.mood && (
+            <span className="entry-detail-status-pill" title="Your saved mood for this entry">
+              <Sparkles size={11} /> {entry.mood}
             </span>
           )}
 

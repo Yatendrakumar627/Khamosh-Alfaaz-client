@@ -1,7 +1,13 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { sessionApi, healthApi } from '../services/api';
 import { STORAGE_KEYS } from '../constants';
 import { clearAllCache } from '../utils/cache';
+import { setVoiceBrainUser, clearLocalVoiceBrain } from '../utils/voiceBrain';
+import {
+  setWritingProfileUser,
+  clearLocalWritingProfile,
+  hydrateWritingProfileFromServer,
+} from '../utils/writingProfile';
 
 const SessionContext = createContext(null);
 
@@ -22,6 +28,13 @@ const getInitialVisitor = () => {
 export const SessionProvider = ({ children }) => {
   const initialVisitor = getInitialVisitor();
   const [visitor, setVisitor] = useState(initialVisitor);
+  const visitorIdRef = useRef(initialVisitor?.id || null);
+  useEffect(() => {
+    const nextId = visitor?.id || null;
+    visitorIdRef.current = nextId;
+    setVoiceBrainUser(nextId);
+    setWritingProfileUser(nextId);
+  }, [visitor?.id]);
   const [name, setNameState] = useState(() => {
     if (typeof window === 'undefined') return '';
     return localStorage.getItem(STORAGE_KEYS.NAME) || initialVisitor?.name || '';
@@ -55,6 +68,12 @@ export const SessionProvider = ({ children }) => {
           localStorage.setItem(STORAGE_KEYS.VISITOR, JSON.stringify(visitorData));
           if (visitorName) localStorage.setItem(STORAGE_KEYS.NAME, visitorName);
         } catch {}
+        if (visitorData.id) {
+          visitorIdRef.current = visitorData.id;
+          setVoiceBrainUser(visitorData.id);
+          setWritingProfileUser(visitorData.id);
+          hydrateWritingProfileFromServer(sessionApi, visitorData.id).catch(() => {});
+        }
       }
     } catch (err) {
       if (err?.response?.status === 401 && typeof window !== 'undefined') {
@@ -69,6 +88,16 @@ export const SessionProvider = ({ children }) => {
   }, []);
 
   const setAuthenticatedVisitor = useCallback((visitorData, visitorName) => {
+    // Isolate previous account's cached brain/profile when switching users in-place
+    const prevId = visitorIdRef.current;
+    const nextId = visitorData?.id || null;
+    if (prevId && nextId && String(prevId) !== String(nextId)) {
+      clearLocalVoiceBrain(prevId);
+      clearLocalWritingProfile(prevId);
+    }
+    visitorIdRef.current = nextId;
+    setVoiceBrainUser(nextId);
+    setWritingProfileUser(nextId);
     setVisitor(visitorData);
     setNameState(visitorName || visitorData?.name || '');
     setError(null);
@@ -77,6 +106,9 @@ export const SessionProvider = ({ children }) => {
         localStorage.setItem(STORAGE_KEYS.VISITOR, JSON.stringify(visitorData));
         if (visitorName) localStorage.setItem(STORAGE_KEYS.NAME, visitorName);
       } catch {}
+      if (nextId) {
+        hydrateWritingProfileFromServer(sessionApi, nextId).catch(() => {});
+      }
     }
   }, []);
 
@@ -113,8 +145,14 @@ export const SessionProvider = ({ children }) => {
   }, [setAuthenticatedVisitor]);
 
   const clearSession = useCallback(() => {
+    const prevId = visitorIdRef.current;
+    visitorIdRef.current = null;
     setVisitor(null);
     setNameState('');
+    clearLocalVoiceBrain(prevId);
+    setVoiceBrainUser(null);
+    clearLocalWritingProfile(prevId);
+    setWritingProfileUser(null);
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem(STORAGE_KEYS.NAME);

@@ -1,10 +1,29 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Feather } from 'lucide-react';
-import { formatDate, getEntryTypeLabel, truncate } from '../../utils/helpers';
+import { Feather, EyeOff, Eye } from 'lucide-react';
+import { formatDate, getEntryTypeLabel, truncate, countWords, isSensitiveEntry } from '../../utils/helpers';
 
 export const PublicEntryCard = memo(({ entry }) => {
   const typeLabel = getEntryTypeLabel(entry.type);
+  const sensitive = isSensitiveEntry(entry);
+  const [revealed, setRevealed] = useState(false);
+
+  const rawDate = entry.entryDate || entry.createdAt;
+  const dateObj = new Date(rawDate);
+  const isValidDate = !isNaN(dateObj.getTime());
+  const weekdayShort = isValidDate ? dateObj.toLocaleDateString('en-US', { weekday: 'short' }) : '';
+  const monthDay = isValidDate
+    ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : formatDate(rawDate, 'SHORT');
+  const fullDateLabel = formatDate(rawDate, 'SHORT');
+  const words = countWords(entry.content);
+  const readingMinutes = Math.max(1, Math.ceil(words / 200));
+
+  const handleToggleReveal = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setRevealed((prev) => !prev);
+  };
 
   return (
     <Link
@@ -42,8 +61,16 @@ export const PublicEntryCard = memo(({ entry }) => {
             <Feather size={13} style={{ color: 'var(--gold)' }} />
             {typeLabel}
           </span>
-          <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
-            {formatDate(entry.entryDate, 'SHORT')}
+          <span
+            title={fullDateLabel}
+            style={{
+              fontSize: '0.73rem',
+              color: 'var(--ink-muted)',
+              whiteSpace: 'nowrap',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {weekdayShort ? `${weekdayShort} · ` : ''}{monthDay} · {readingMinutes} min read
           </span>
         </div>
 
@@ -66,22 +93,79 @@ export const PublicEntryCard = memo(({ entry }) => {
           </h3>
         )}
 
-        <p
-          style={{
-            margin: 0,
-            fontSize: '0.92rem',
-            color: 'var(--ink-muted)',
-            lineHeight: 1.5,
-            display: '-webkit-box',
-            WebkitLineClamp: 4,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-            fontStyle: entry.type === 'quote' ? 'italic' : 'normal',
-            fontFamily: entry.type === 'quote' ? 'var(--font-family-heading)' : 'var(--font-family-body)',
-          }}
-        >
-          {truncate(entry.content, 220)}
-        </p>
+        <div style={{ position: 'relative' }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '0.92rem',
+              color: 'var(--ink-muted)',
+              lineHeight: 1.5,
+              display: '-webkit-box',
+              WebkitLineClamp: 4,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              fontStyle: entry.type === 'quote' ? 'italic' : 'normal',
+              fontFamily: entry.type === 'quote' ? 'var(--font-family-heading)' : 'var(--font-family-body)',
+              filter: sensitive && !revealed ? 'blur(5.5px)' : 'none',
+              userSelect: sensitive && !revealed ? 'none' : 'auto',
+              transition: 'filter 0.22s ease',
+            }}
+          >
+            {truncate(entry.content, 220)}
+          </p>
+
+          {sensitive && !revealed && (
+            <button
+              type="button"
+              onClick={handleToggleReveal}
+              aria-label="Reveal sensitive entry preview"
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '9999px',
+                border: '1px solid var(--border)',
+                backgroundColor: 'color-mix(in srgb, var(--paper) 92%, transparent)',
+                color: 'var(--ink)',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                boxShadow: '0 2px 10px rgba(0,0,0,0.2)',
+              }}
+            >
+              <EyeOff size={13} style={{ color: 'var(--gold)' }} />
+              <span>Sensitive · Tap to reveal</span>
+            </button>
+          )}
+        </div>
+
+        {sensitive && revealed && (
+          <button
+            type="button"
+            onClick={handleToggleReveal}
+            style={{
+              alignSelf: 'flex-start',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              color: 'var(--ink-light)',
+              fontSize: '0.72rem',
+              cursor: 'pointer',
+            }}
+          >
+            <Eye size={12} />
+            <span>Hide preview</span>
+          </button>
+        )}
 
         {entry.tags?.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: 'auto' }}>
@@ -111,6 +195,7 @@ export const PublicEntryCard = memo(({ entry }) => {
             fontSize: '0.8rem',
             fontWeight: 500,
             color: 'var(--gold)',
+            marginTop: entry.tags?.length ? 0 : 'auto',
           }}
         >
           Read quietly

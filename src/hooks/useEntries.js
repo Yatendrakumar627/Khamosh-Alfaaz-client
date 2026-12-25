@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { entriesApi, categoriesApi } from '../services/api';
+import { entriesApi, categoriesApi, sessionApi } from '../services/api';
 import { useToast } from '../context';
 import { getCache, setCache, invalidateCache } from '../utils/cache';
+import { trainVoiceBrainFromEntries, trainVoiceBrainFromText } from '../utils/voiceBrain';
+import {
+  updateBaselineFromEntries,
+  recordConfirmedMood,
+  scheduleWritingProfileSync,
+} from '../utils/writingProfile';
 
 const sanitizeParams = (p) => {
   const { signal, ...clean } = p;
@@ -112,6 +118,13 @@ export const useEntries = (initialParams = {}) => {
         }
       }
       setCache(cacheKey, { entries: data, pagination: pag });
+      // Silently teach the active user's local Voice Brain & rolling baseline
+      if (data.length > 0) {
+        try {
+          trainVoiceBrainFromEntries(data);
+          updateBaselineFromEntries(data);
+        } catch {}
+      }
     } catch (err) {
       if (err.name === 'AbortError' || err.name === 'CanceledError' || err.code === 'ERR_CANCELED' || controller.signal.aborted) {
         return;
@@ -171,6 +184,13 @@ export const useEntries = (initialParams = {}) => {
       const response = await entriesApi.create(data);
       const newEntry = response.data.entry;
       setEntries(prev => [newEntry, ...prev]);
+      try {
+        trainVoiceBrainFromText(`${newEntry.title || ''} ${newEntry.content || ''}`);
+        if (newEntry.mood) {
+          recordConfirmedMood(newEntry.content || '', newEntry.mood);
+        }
+        scheduleWritingProfileSync(sessionApi);
+      } catch {}
       invalidateCache('entries');
       invalidateCache('dashboard');
       return newEntry;
@@ -185,6 +205,13 @@ export const useEntries = (initialParams = {}) => {
       const response = await entriesApi.update(id, data);
       const updated = response.data.entry;
       setEntries(prev => prev.map(e => e._id === id ? updated : e));
+      try {
+        trainVoiceBrainFromText(`${updated.title || ''} ${updated.content || ''}`);
+        if (updated.mood) {
+          recordConfirmedMood(updated.content || '', updated.mood);
+        }
+        scheduleWritingProfileSync(sessionApi);
+      } catch {}
       invalidateCache('entries');
       invalidateCache('dashboard');
       invalidateCache(`entry:${id}`);

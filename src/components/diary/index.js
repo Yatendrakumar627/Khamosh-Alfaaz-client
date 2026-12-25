@@ -14,6 +14,10 @@ export {
   WritingRhythm,
   MilestoneTracker,
   ThemesAndSpotlight,
+  PeriodMomentumStrip,
+  MoodLandscape,
+  WritingDepthPanel,
+  PersonalMirrorCard,
 } from './StatisticsCard';
 export { ExportDialog, BackupDialog } from './ExportDialog';
 export { VoiceWritingToolbar } from './VoiceWritingToolbar';

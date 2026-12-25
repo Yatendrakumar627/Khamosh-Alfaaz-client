@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Feather, Shield, Heart, ArrowUp, Lock, Sparkles, BookOpen } from 'lucide-react';
+import { Feather, Shield, Heart, ArrowUp, Lock, Sparkles, BookOpen, ExternalLink } from 'lucide-react';
 import favicon from '../../assets/favicon.png';
 
 export const VisitorFooter = () => {
+  const [showCare, setShowCare] = useState(false);
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -12,13 +15,13 @@ export const VisitorFooter = () => {
       style={{
         borderTop: '1px solid var(--border)',
         backgroundColor: 'color-mix(in srgb, var(--paper) 70%, var(--background))',
-        padding: 'clamp(36px, 6vw, 64px) 20px 36px',
+        padding: 'clamp(36px, 6vw, 64px) clamp(16px, 3.2vw, 56px) 36px',
         marginTop: 'auto',
       }}
     >
       <div
         style={{
-          maxWidth: '1080px',
+          maxWidth: '100%',
           margin: '0 auto',
           display: 'flex',
           flexDirection: 'column',
@@ -433,6 +436,94 @@ export const VisitorFooter = () => {
               <span>Back to Top</span>
             </button>
           </div>
+        </div>
+
+        {/* ── Reader Privacy Guarantee & Subtle Support Care Strip ── */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '1px solid var(--border)',
+              backgroundColor: 'var(--paper)',
+              fontSize: '0.78rem',
+              color: 'var(--ink-muted)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+              <Shield size={14} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+              <span>
+                Anonymous by design — no accounts required to read, no trackers, writer identities are never exposed.
+              </span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setShowCare((prev) => !prev)}
+              aria-expanded={showCare}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: 'none',
+                border: 'none',
+                padding: '2px 4px',
+                color: 'var(--gold)',
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <Heart size={13} />
+              <span>{showCare ? 'Hide support info' : 'Having a heavy day? Support is available'}</span>
+            </button>
+          </div>
+
+          {showCare && (
+            <div
+              className="paper-texture"
+              style={{
+                padding: '16px 18px',
+                borderRadius: '12px',
+                border: '1px solid rgba(223, 178, 100, 0.28)',
+                backgroundColor: 'var(--paper)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                fontSize: '0.84rem',
+                color: 'var(--ink-muted)',
+                lineHeight: 1.55,
+              }}
+            >
+              <p style={{ margin: 0, color: 'var(--ink)', fontWeight: 500 }}>
+                You do not have to carry heavy feelings alone. Free, confidential listening is available anytime:
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '0.82rem' }}>
+                <span><strong>Tele-MANAS (India, 24×7):</strong> 14416 / 1-800-891-4416</span>
+                <span><strong>Vandrevala Foundation:</strong> 9999 666 555</span>
+                <a
+                  href="https://findahelpline.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--gold)', textDecoration: 'none', fontWeight: 500 }}
+                >
+                  <span>Find a helpline worldwide</span>
+                  <ExternalLink size={12} />
+                </a>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ── Bottom Strip: Filigree Divider & Copyright ── */}

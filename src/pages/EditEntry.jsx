@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEntry } from '../hooks/useEntries';
-import { entriesApi } from '../services/api';
+import { entriesApi, sessionApi } from '../services/api';
+import { trainVoiceBrainFromText } from '../utils/voiceBrain';
+import { recordConfirmedMood, scheduleWritingProfileSync } from '../utils/writingProfile';
 import { EntryEditor } from '../components/diary/EntryEditor';
 import { Button } from '../components/ui/Button';
 import { useToast } from '../context/ToastContext';
@@ -122,6 +124,14 @@ export const EditEntry = () => {
         entryDate: data.entryDate || entry.entryDate,
       });
 
+      try {
+        trainVoiceBrainFromText(`${data.title || ''} ${data.content || ''}`);
+        if (data.mood) {
+          recordConfirmedMood(data.content || '', data.mood);
+        }
+        scheduleWritingProfileSync(sessionApi);
+      } catch {}
+
       setSaved(true);
       clearLocalDraft();
       toast?.success?.('Saved successfully.');
@@ -166,6 +176,7 @@ export const EditEntry = () => {
       isFavorite: entry.isFavorite,
       isPinned: entry.isPinned,
       visibility: entry.visibility || 'private',
+      mood: entry.mood || null,
       entryDate: entry.entryDate,
       updatedAt: entry.updatedAt,
     };

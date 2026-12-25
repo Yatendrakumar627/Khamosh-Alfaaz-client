@@ -68,11 +68,12 @@ export const VisitorLayout = ({ children }) => {
         className="visitor-body"
         style={{
           flex: 1,
-          padding: 'clamp(12px, 2.5vw, 24px) clamp(12px, 2.5vw, 20px) 48px',
-          maxWidth: '1080px',
+          padding: 'clamp(14px, 2.2vw, 28px) clamp(16px, 3.2vw, 56px) 56px',
+          maxWidth: '100%',
           width: '100%',
           margin: '0 auto',
           minWidth: 0,
+          boxSizing: 'border-box',
         }}
       >
         {children || <Outlet />}

@@ -14,6 +14,9 @@ import {
   normalizeSpeechText,
   deduplicateTranscriptChunk,
   formatProperSentenceCasing,
+  resolveRecognitionLang,
+  learnUserStyleProfile,
+  applyUserWritingStyle,
 } from './audioUtils';
 
 describe('audioUtils', () => {
@@ -354,6 +357,51 @@ describe('audioUtils', () => {
       const newChunk = 'sorry i am really sorry yaar.';
       // Since prevContext ends with ?, "sorry" must start with capital "Sorry", followed by "I"
       expect(formatProperSentenceCasing(newChunk, prevContext)).toBe('Sorry I am really sorry yaar.');
+    });
+  });
+
+  describe('User Writing Style Voice Formatting', () => {
+    it('routes Hinglish (hi-Latn) to en-IN for native browser speech recognition', () => {
+      expect(SPEECH_LANGUAGES.some((l) => l.code === 'hi-Latn')).toBe(true);
+      expect(resolveRecognitionLang('hi-Latn')).toBe('en-IN');
+      expect(resolveRecognitionLang('hi-IN')).toBe('hi-IN');
+      expect(resolveRecognitionLang('ur-PK')).toBe('ur-PK');
+    });
+
+    it('learns personal Hinglish spelling preferences from existing draft text', () => {
+      const draft = 'Kal raat nind nhi aayi, subha late utha, fr msg dekha aur phn rakh diya.';
+      const profile = learnUserStyleProfile(draft);
+      expect(profile.isHinglishContext).toBe(true);
+      expect(profile.preferences.neend).toBe('nind');
+      expect(profile.preferences.nahi).toBe('nhi');
+      expect(profile.preferences.message).toBe('msg');
+      expect(profile.preferences.phone).toBe('phn');
+    });
+
+    it('applies learned spelling choices and natural Hinglish comma pauses', () => {
+      const prev = 'Kal raat nind nhi aayi, subha bahut late utha, msg dekha.';
+      const chunk = 'mujhe neend nahi aa rahi thi lekin phir bhi kaam kiya message dekha';
+      const formatted = applyUserWritingStyle(chunk, prev, { language: 'hi-Latn' });
+      expect(formatted).toContain('nind');
+      expect(formatted).toContain('nhi');
+      expect(formatted).toContain(', lekin');
+      expect(formatted).toContain('msg');
+    });
+
+    it('inserts a paragraph break on narrative time shifts after 40+ words', () => {
+      const longPara =
+        'Kal raat mujhe bilkul nind nhi aayi aur dimag me bahut saari cheezein chal rahi thi, man bahut bhaari lag raha tha aur main bas chup baitha tha, kisi se baat karne ka man nhi kar raha tha aur thakan bhi bahut thi. ';
+      const nextChunk = 'aaj subha late utha to thoda halka laga';
+      const merged = appendTranscriptToContent(longPara.trim(), nextChunk, {
+        matchUserStyle: true,
+        language: 'hi-Latn',
+      });
+      expect(merged).toContain('\n\nAaj subha late utha');
+    });
+
+    it('preserves Devanagari and Urdu scripts untouched', () => {
+      expect(applyUserWritingStyle('आज का दिन शांत था।', '', { language: 'hi-IN' })).toBe('आज का दिन शांत था।');
+      expect(applyUserWritingStyle('آج دل پرسکون ہے۔', '', { language: 'ur-PK' })).toBe('آج دل پرسکون ہے۔');
     });
   });
 });

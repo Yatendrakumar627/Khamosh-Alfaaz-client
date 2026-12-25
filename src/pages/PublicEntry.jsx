@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, Flame, Copy, Check, Share2, BookOpen
+  ArrowLeft, ArrowRight, Flame, Copy, Check, Share2, BookOpen, Heart
 } from 'lucide-react';
 import { usePublicEntry } from '../hooks/usePublicEntries';
 import { LoadingState } from '../components/ui/LoadingState';
-import { formatDate, getEntryTypeLabel } from '../utils/helpers';
+import { formatDate, getEntryTypeLabel, isSensitiveEntry } from '../utils/helpers';
 import { useToast } from '../context/ToastContext';
 import { useSEO } from '../utils/useSEO';
 
@@ -148,7 +148,7 @@ export const PublicEntry = () => {
       className="public-entry-page"
       style={{
         width: '100%',
-        maxWidth: '1040px',
+        maxWidth: '100%',
         margin: '0 auto',
         minHeight: 'calc(100dvh - clamp(100px, 14vh, 160px))',
         display: 'flex',
@@ -243,6 +243,30 @@ export const PublicEntry = () => {
                 width: '100%',
               }}
             />
+
+            {isSensitiveEntry(entry) && (
+              <div
+                role="note"
+                style={{
+                  marginTop: '16px',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(223, 178, 100, 0.28)',
+                  backgroundColor: 'rgba(223, 178, 100, 0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '0.82rem',
+                  color: 'var(--ink-muted)',
+                  lineHeight: 1.45,
+                }}
+              >
+                <Heart size={14} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+                <span>
+                  This entry touches on heavy feelings. Read gently at your own pace — support info is always available in the footer below.
+                </span>
+              </div>
+            )}
           </header>
 
           {/* Prose Body (Clean, Natural, Emotion-First) */}
@@ -256,7 +280,7 @@ export const PublicEntry = () => {
                 fontSize: '1.25rem',
                 lineHeight: 1.7,
                 color: 'var(--ink)',
-                maxWidth: '920px',
+                maxWidth: '100%',
                 margin: '0 auto',
               }}
             >
@@ -276,10 +300,12 @@ export const PublicEntry = () => {
                 fontSize: 'clamp(1rem, 1.1vw, 1.08rem)',
                 lineHeight: 1.75,
                 color: 'var(--ink)',
-                textAlign: 'left',
+                textAlign: 'justify',
+                textJustify: 'inter-word',
                 fontFamily: 'var(--font-family-body)',
                 letterSpacing: '0.005em',
-                maxWidth: '960px',
+                maxWidth: '100%',
+                width: '100%',
               }}
             >
               {paragraphs.map((paragraph, i) => (
@@ -289,7 +315,8 @@ export const PublicEntry = () => {
                     margin: 0,
                     whiteSpace: 'pre-wrap',
                     wordWrap: 'break-word',
-                    textAlign: 'left',
+                    textAlign: 'justify',
+                    textJustify: 'inter-word',
                   }}
                 >
                   {paragraph}
