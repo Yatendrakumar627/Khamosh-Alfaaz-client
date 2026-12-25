@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { DatePicker } from '../ui/DatePicker';
 import { ENTRY_TYPES } from '../../constants';
 import { parseTags, formatTags, validateEntry, getLocalDateString, classNames } from '../../utils/helpers';
-import { Tag, X, Plus, Star, Pin, Lock, Globe, BookOpen } from 'lucide-react';
+import { Tag, X, Plus, Star, Pin, Lock, Globe, BookOpen, Maximize2, Minimize2 } from 'lucide-react';
 import { getNavIcon } from '../../constants/navIcons';
 import { VoiceWritingToolbar } from './VoiceWritingToolbar';
 
@@ -48,8 +48,52 @@ export const EntryEditor = ({
     return [];
   });
   const [errors, setErrors] = useState({});
+  const [zenMode, setZenMode] = useState(false);
   const TypeIcon = getNavIcon(formData.type, BookOpen);
   const prevInitialKeyRef = useRef(null);
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (!zenMode) return;
+    document.body.classList.add('zen-focus-mode');
+
+    const handleGlobalKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setZenMode(false);
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setZenMode(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+
+    // Gently focus the writing textarea upon entering Zen Mode
+    const focusTimer = setTimeout(() => {
+      const textarea = formRef.current?.querySelector('textarea');
+      if (textarea) {
+        textarea.focus();
+      }
+    }, 50);
+
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+      document.body.classList.remove('zen-focus-mode');
+    };
+  }, [zenMode]);
+
+  useEffect(() => {
+    const handleShortcut = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setZenMode((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   useEffect(() => {
     const currentKey = `${initialData?._id || initialData?.id || ''}_${initialData?.updatedAt || ''}_${initialData?.content ? initialData.content.slice(0, 30) : ''}`;
@@ -136,7 +180,35 @@ export const EntryEditor = ({
   const charCount = formData.content ? formData.content.length : 0;
 
   return (
-    <form onSubmit={handleSubmit} className="entry-form">
+    <form ref={formRef} onSubmit={handleSubmit} className={classNames('entry-form', zenMode && 'zen-mode')}>
+      {/* Minimal hover-revealed bar shown only in Zen / Focus Mode */}
+      {zenMode && (
+        <div className="zen-topbar" role="toolbar" aria-label="Focus mode controls">
+          <span className="zen-topbar-label">Zen Focus Mode</span>
+          <div className="zen-topbar-actions">
+            <Button
+              className="btn-primary zen-save-btn"
+              type="submit"
+              loading={saving}
+              leftIcon={submitIconPosition === 'left' ? submitIcon : null}
+              rightIcon={submitIconPosition === 'right' ? submitIcon : null}
+            >
+              {submitLabel}
+            </Button>
+            <button
+              type="button"
+              className="zen-exit-btn"
+              onClick={() => setZenMode(false)}
+              title="Exit Zen Focus Mode (Esc)"
+              aria-label="Exit Zen Focus Mode"
+            >
+              <Minimize2 size={15} />
+              <span>Exit</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Header row: Title (optional) + Date side by side */}
       <div className="entry-header-row">
         {showTitle && (
@@ -148,7 +220,7 @@ export const EntryEditor = ({
               id="entry-title-input"
               type="text"
               className="entry-field entry-title-input"
-              placeholder="Give your entry a title..."
+              placeholder={zenMode ? 'Untitled thought...' : 'Give your entry a title...'}
               value={formData.title}
               onChange={(e) => handleChange('title', e.target.value)}
               maxLength={200}
@@ -173,9 +245,23 @@ export const EntryEditor = ({
 
       {/* 2. Textarea Canvas */}
       <div className="entry-content-col">
-        <label className="entry-field-label" htmlFor="entry-content-textarea">
-          Write your thoughts... <span className="entry-label-required">*</span>
-        </label>
+        <div className="entry-content-label-row">
+          <label className="entry-field-label" htmlFor="entry-content-textarea">
+            Your entry <span className="entry-label-required">*</span>
+          </label>
+          {!zenMode && (
+            <button
+              type="button"
+              className="entry-zen-toggle-btn"
+              onClick={() => setZenMode(true)}
+              title="Enter Zen Focus Mode (Ctrl+Shift+F)"
+              aria-label="Enter Zen Focus Mode"
+            >
+              <Maximize2 size={13} />
+              <span>Focus Mode</span>
+            </button>
+          )}
+        </div>
 
         {showVoiceTyping && (
           <VoiceWritingToolbar
@@ -186,7 +272,7 @@ export const EntryEditor = ({
 
         <Textarea
           id="entry-content-textarea"
-          placeholder="Anything on your mind — your day, a thought, a quote, a feeling..."
+          placeholder="Begin writing here — a moment, a thought, or a line that stayed with you..."
           value={formData.content}
           onChange={(e) => handleChange('content', e.target.value)}
           error={errors.content}
@@ -351,6 +437,15 @@ export const EntryEditor = ({
           </Button>
         </div>
       </div>
+
+      {/* Subtle hover-revealed word count pill in Zen / Focus Mode */}
+      {zenMode && (
+        <div className="zen-wordcount-pill" aria-live="polite">
+          <span>{wordCount} {wordCount === 1 ? 'word' : 'words'}</span>
+          <span className="zen-wordcount-dot" aria-hidden="true">•</span>
+          <span>{charCount} chars</span>
+        </div>
+      )}
     </form>
   );
 };

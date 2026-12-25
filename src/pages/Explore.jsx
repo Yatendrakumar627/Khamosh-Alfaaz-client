@@ -1,30 +1,41 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Compass, Search, Tag } from 'lucide-react';
-import { ENTRY_TYPES } from '../constants';
+import { Compass, Search, Tag, Heart, X } from 'lucide-react';
+import { ENTRY_TYPES, EXPLORE_MOODS } from '../constants';
 import { usePublicEntries } from '../hooks/usePublicEntries';
 import { PublicEntryCard } from '../components/visitor/PublicEntryCard';
 import { LoadingState } from '../components/ui/LoadingState';
 import { debounce } from '../utils/helpers';
 
+const findMood = (value) => EXPLORE_MOODS.find((m) => m.value === value) || null;
+
 export const Explore = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
   const initialType = searchParams.get('type') || '';
+  const initialMood = searchParams.get('mood') || '';
+  const initialMoodObj = findMood(initialMood);
 
   const [localSearch, setLocalSearch] = useState(initialSearch);
-  const { entries, loading, pagination, params, setFilters, setPage, fetchEntries } = usePublicEntries({
+  const { entries, loading, pagination, params, hasMore, loadMore, setFilters } = usePublicEntries({
     limit: 12,
     sort: 'newest',
-    search: initialSearch || undefined,
+    search: initialSearch || initialMoodObj?.query || undefined,
     type: initialType || undefined,
   });
 
+  const activeMood = findMood(searchParams.get('mood') || '');
+
   useEffect(() => {
-    const q = searchParams.get('search') || undefined;
+    const q = searchParams.get('search') || '';
     const type = searchParams.get('type') || undefined;
-    setLocalSearch(q || '');
-    setFilters({ search: q, type });
+    const mood = findMood(searchParams.get('mood') || '');
+    setLocalSearch(q);
+    setFilters({
+      search: q || mood?.query || undefined,
+      type,
+      cursor: undefined,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -33,8 +44,12 @@ export const Explore = () => {
       debounce((value) => {
         const next = value.trim() || undefined;
         const query = new URLSearchParams(searchParams);
-        if (next) query.set('search', next);
-        else query.delete('search');
+        if (next) {
+          query.set('search', next);
+          query.delete('mood');
+        } else {
+          query.delete('search');
+        }
         query.delete('page');
         setSearchParams(query, { replace: true });
       }, 350),
@@ -52,9 +67,17 @@ export const Explore = () => {
     setSearchParams(query, { replace: true });
   };
 
-  const loadMore = () => {
-    fetchEntries({ ...params, page: pagination.page + 1 }, true);
-    setPage(pagination.page + 1);
+  const handleMood = (moodValue) => {
+    const query = new URLSearchParams(searchParams);
+    if (moodValue && moodValue !== activeMood?.value) {
+      query.set('mood', moodValue);
+      query.delete('search');
+      setLocalSearch('');
+    } else {
+      query.delete('mood');
+    }
+    query.delete('page');
+    setSearchParams(query, { replace: true });
   };
 
   return (
@@ -84,6 +107,64 @@ export const Explore = () => {
           }}
         />
       </form>
+
+      {/* Mood / Emotion Chips (inspired by Rekhta) */}
+      <section aria-label="Browse by mood" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--ink-light)' }}>
+            <Heart size={13} style={{ color: 'var(--gold)' }} />
+            Browse by feeling
+          </span>
+          {activeMood && (
+            <button
+              type="button"
+              onClick={() => handleMood('')}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '4px',
+                background: 'none', border: 'none', color: 'var(--gold)',
+                fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', padding: '2px 6px',
+              }}
+            >
+              <span>Showing {activeMood.label} ({activeMood.subtitle})</span>
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        <div className="public-mood-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {EXPLORE_MOODS.map((mood) => {
+            const active = activeMood?.value === mood.value;
+            return (
+              <button
+                key={mood.value}
+                type="button"
+                onClick={() => handleMood(mood.value)}
+                aria-pressed={active}
+                title={`Explore entries about ${mood.label} (${mood.subtitle})`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  borderRadius: '20px',
+                  border: active ? '1px solid var(--gold)' : '1px solid var(--border)',
+                  cursor: 'pointer',
+                  backgroundColor: active ? 'rgba(216,168,91,0.18)' : 'var(--paper)',
+                  color: active ? 'var(--gold)' : 'var(--ink)',
+                  fontSize: '0.82rem',
+                  fontFamily: 'var(--font-family-heading)',
+                  fontWeight: active ? 600 : 500,
+                  transition: 'all 0.18s ease',
+                }}
+              >
+                <span>{mood.label}</span>
+                <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-family-ui)', opacity: 0.72, fontWeight: 400 }}>
+                  {mood.subtitle}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="public-type-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
         <button
@@ -127,20 +208,23 @@ export const Explore = () => {
             Nothing found — yet.
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '0.85rem', color: 'var(--ink-muted)' }}>
-            Try a different word, or come back another day.
+            {activeMood
+              ? `No public entries match ${activeMood.label} (${activeMood.subtitle}) yet.`
+              : 'Try a different word, or come back another day.'}
           </p>
         </div>
       ) : (
         <>
           <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-light)' }}>
             {pagination.total} public {pagination.total === 1 ? 'entry' : 'entries'}
+            {activeMood ? ` for ${activeMood.label}` : ''}
           </p>
           <div className="public-grid" style={{ display: 'grid', gap: '16px', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
             {entries.map(entry => (
               <PublicEntryCard key={entry._id} entry={entry} />
             ))}
           </div>
-          {pagination.page < pagination.totalPages && (
+          {hasMore && (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <button
                 type="button"

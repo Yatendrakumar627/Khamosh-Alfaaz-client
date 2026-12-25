@@ -50,11 +50,14 @@ api.interceptors.response.use(
     if (!originalRequest) return Promise.reject(error);
 
     // Auto-retry once on cold starts (timeouts), network drops, or gateway 502/503/504
+    // Only retry idempotent methods so mutating requests (POST/PUT/PATCH/DELETE) cannot duplicate data
+    const method = (originalRequest.method || 'get').toLowerCase();
+    const isIdempotent = ['get', 'head', 'options'].includes(method) || originalRequest._allowRetry === true;
     const isTimeout = error.code === 'ECONNABORTED' || error.message?.toLowerCase().includes('timeout');
     const isNetworkError = !error.response && Boolean(error.request);
     const isGatewayError = error.response && [502, 503, 504].includes(error.response.status);
 
-    const shouldRetry = (isTimeout || isNetworkError || isGatewayError) &&
+    const shouldRetry = isIdempotent && (isTimeout || isNetworkError || isGatewayError) &&
       (!originalRequest._retryCount || originalRequest._retryCount < 1);
 
     if (shouldRetry) {
@@ -65,26 +68,28 @@ api.interceptors.response.use(
     }
 
     if (error.response?.status === 401 && !isSessionRequest(originalRequest.url) && !originalRequest._authRetry) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.removeItem('ka_token');
-          localStorage.removeItem('ka_visitor');
-          localStorage.removeItem('khamosh-name');
-          localStorage.removeItem('khamosh-draft');
-          for (let i = localStorage.length - 1; i >= 0; i--) {
-            const k = localStorage.key(i);
-            if (k && k.startsWith('khamosh_alfaaz_edit_draft_')) localStorage.removeItem(k);
-          }
-          clearAllCache();
-        } catch {}
-      }
-      originalRequest._authRetry = true;
-      // If user is currently composing or editing, avoid a hard page reload that destroys their written draft
+      // If user is currently composing or editing, preserve local drafts and avoid a hard reload
       const isComposing = typeof window !== 'undefined' && (
         window.location.pathname.includes('/edit') ||
         window.location.pathname.includes('/entries') ||
         window.location.pathname.includes('/dashboard')
       );
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem('ka_token');
+          localStorage.removeItem('ka_visitor');
+          localStorage.removeItem('khamosh-name');
+          if (!isComposing) {
+            localStorage.removeItem('khamosh-draft');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith('khamosh_alfaaz_edit_draft_')) localStorage.removeItem(k);
+            }
+          }
+          clearAllCache();
+        } catch {}
+      }
+      originalRequest._authRetry = true;
       if (!isComposing && typeof window !== 'undefined') {
         window.location.href = '/';
       }
@@ -110,6 +115,10 @@ export const entriesApi = {
   create: (data, config = {}) => api.post(API_ENDPOINTS.ENTRIES, data, config),
   update: (id, data, config = {}) => api.patch(API_ENDPOINTS.ENTRY(id), data, config),
   delete: (id, config = {}) => api.delete(API_ENDPOINTS.ENTRY(id), config),
+  trash: (params = {}, config = {}) => api.get(API_ENDPOINTS.ENTRIES_TRASH, { params, ...config }),
+  restore: (id, config = {}) => api.post(API_ENDPOINTS.ENTRY_RESTORE(id), {}, config),
+  permanentDelete: (id, config = {}) => api.delete(API_ENDPOINTS.ENTRY_PERMANENT_DELETE(id), config),
+  emptyTrash: (config = {}) => api.delete(API_ENDPOINTS.ENTRIES_TRASH, config),
   toggleFavorite: (id, value, config = {}) => api.patch(API_ENDPOINTS.ENTRY_FAVORITE(id), { isFavorite: value }, config),
   togglePin: (id, value, config = {}) => api.patch(API_ENDPOINTS.ENTRY_PIN(id), { isPinned: value }, config),
   search: (query, params = {}, config = {}) => api.get(API_ENDPOINTS.SEARCH, { params: { q: query, ...params }, ...config }),
@@ -128,7 +137,6 @@ export const exportApi = {
   entry: (id, format) => api.get(API_ENDPOINTS.EXPORT_ENTRY(id, format), { responseType: 'blob' }),
   bulk: (format, data = {}) => api.post(API_ENDPOINTS.EXPORT_BULK(format), data, {
     responseType: 'blob',
-    params: data,
   }),
 };
 

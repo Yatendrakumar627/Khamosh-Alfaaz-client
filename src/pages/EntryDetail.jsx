@@ -6,6 +6,11 @@ import { useExport } from '../hooks/useExport';
 import { entriesApi } from '../services/api';
 import { formatDate, getEntryTypeLabel, countWords } from '../utils/helpers';
 import { ConfirmDialog } from '../components/ui/Modal';
+import {
+  ReadingControlsPopover,
+  loadReadingPrefs,
+  getReadingContentStyle,
+} from '../components/ui/ReadingControlsPopover';
 import { useToast } from '../context/ToastContext';
 import {
   Edit3, Trash2, Star, Pin, ArrowLeft, ArrowRight,
@@ -24,7 +29,7 @@ export const EntryDetail = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [fontSizeLarge, setFontSizeLarge] = useState(false);
+  const [readingPrefs, setReadingPrefs] = useState(() => loadReadingPrefs());
   const exportMenuRef = useRef(null);
 
   useEffect(() => {
@@ -90,7 +95,7 @@ export const EntryDetail = () => {
   const handleDelete = async () => {
     try {
       await entriesApi.delete(id);
-      toast?.success?.('Entry deleted.');
+      toast?.success?.('Moved to Trash (recoverable for 30 days).');
       navigate('/entries');
     } catch (err) {
       toast?.error?.('Failed to delete entry');
@@ -299,6 +304,8 @@ export const EntryDetail = () => {
           <button
             type="button"
             onClick={handleFavorite}
+            aria-label={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             className={`entry-detail-action-btn ${entry.isFavorite ? 'is-active' : ''}`}
           >
             <Star size={14} fill={entry.isFavorite ? 'currentColor' : 'none'} />
@@ -309,6 +316,8 @@ export const EntryDetail = () => {
           <button
             type="button"
             onClick={handlePin}
+            aria-label={entry.isPinned ? 'Unpin entry' : 'Pin entry'}
+            title={entry.isPinned ? 'Unpin entry' : 'Pin entry'}
             className={`entry-detail-action-btn ${entry.isPinned ? 'is-active' : ''}`}
           >
             <Pin size={14} fill={entry.isPinned ? 'currentColor' : 'none'} />
@@ -321,6 +330,8 @@ export const EntryDetail = () => {
               type="button"
               onClick={() => setShowExportMenu(!showExportMenu)}
               disabled={exporting}
+              aria-label="Export entry"
+              title="Export entry"
               className="entry-detail-action-btn"
             >
               <Download size={14} style={{ color: 'var(--gold)' }} />
@@ -357,6 +368,8 @@ export const EntryDetail = () => {
           <button
             type="button"
             onClick={handleCopy}
+            aria-label="Copy entry text"
+            title="Copy entry text"
             className="entry-detail-action-btn"
           >
             {copied ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
@@ -368,6 +381,8 @@ export const EntryDetail = () => {
         <button
           type="button"
           onClick={() => setShowDeleteConfirm(true)}
+          aria-label="Move entry to trash"
+          title="Move entry to trash"
           className="entry-detail-action-btn entry-detail-action-btn-danger"
         >
           <Trash2 size={14} />
@@ -384,40 +399,25 @@ export const EntryDetail = () => {
             <span>Parchment View</span>
           </div>
 
-          {/* Font Size Toggle */}
-          <div className="entry-detail-font-toggle">
-            <span className="entry-detail-font-label">Text Size:</span>
-            <button
-              type="button"
-              onClick={() => setFontSizeLarge(false)}
-              className={`entry-detail-size-btn ${!fontSizeLarge ? 'is-active' : ''}`}
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSizeLarge(true)}
-              className={`entry-detail-size-btn ${fontSizeLarge ? 'is-active' : ''}`}
-            >
-              Comfort
-            </button>
-          </div>
+          {/* Compact Reading Controls Popover */}
+          <ReadingControlsPopover
+            prefs={readingPrefs}
+            onChange={setReadingPrefs}
+          />
         </div>
 
         {/* Content Body */}
         <div
-          className="entry-content"
+          className={`entry-content ${readingPrefs.fontStyle === 'nastaliq' ? 'is-nastaliq' : ''}`}
+          dir={readingPrefs.fontStyle === 'nastaliq' ? 'auto' : undefined}
           style={{
             whiteSpace: 'pre-wrap',
             wordWrap: 'break-word',
-            lineHeight: 1.55,
-            fontSize: fontSizeLarge ? '1.08rem' : '0.94rem',
             color: 'var(--ink)',
-            textAlign: 'justify',
             textJustify: 'inter-word',
             hyphens: 'auto',
-            fontFamily: 'var(--font-family-body)',
             letterSpacing: '0.005em',
+            ...getReadingContentStyle(readingPrefs),
           }}
         >
           {entry.content}
@@ -570,9 +570,9 @@ export const EntryDetail = () => {
         opened={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        title="Delete Entry"
-        message="Are you sure you want to permanently delete this memory? This chapter will be removed forever."
-        confirmLabel="Delete"
+        title="Move to Trash"
+        message="This entry will be moved to your Trash Bin and can be restored within 30 days before it is permanently removed."
+        confirmLabel="Move to Trash"
         variant="danger"
       />
     </div>

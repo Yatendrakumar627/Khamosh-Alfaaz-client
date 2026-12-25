@@ -11,6 +11,17 @@ export const ENTRY_TYPES = [
 
 export const DEFAULT_CATEGORIES = ENTRY_TYPES.map(t => t.value);
 
+export const EXPLORE_MOODS = [
+  { value: 'tanhai', label: 'Tanhai', subtitle: 'Solitude', query: 'tanhai solitude alone lonely loneliness' },
+  { value: 'sukoon', label: 'Sukoon', subtitle: 'Peace', query: 'sukoon peace calm quiet serene' },
+  { value: 'umeed', label: 'Umeed', subtitle: 'Hope', query: 'umeed hope light tomorrow dream' },
+  { value: 'mohabbat', label: 'Mohabbat', subtitle: 'Love', query: 'mohabbat love heart ishq pyaar' },
+  { value: 'dard', label: 'Dard', subtitle: 'Heartache', query: 'dard pain ache grief miss' },
+  { value: 'shukriya', label: 'Shukriya', subtitle: 'Gratitude', query: 'shukriya gratitude grateful thankful blessed' },
+  { value: 'yaadein', label: 'Yaadein', subtitle: 'Memories', query: 'yaadein memory memories nostalgia remember' },
+  { value: 'khamoshi', label: 'Khamoshi', subtitle: 'Silence', query: 'khamoshi silence silent stillness whisper' },
+];
+
 export const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
@@ -77,6 +88,9 @@ export const API_ENDPOINTS = {
   ENTRY: (id) => `/api/entries/${id}`,
   ENTRY_FAVORITE: (id) => `/api/entries/${id}/favorite`,
   ENTRY_PIN: (id) => `/api/entries/${id}/pin`,
+  ENTRIES_TRASH: '/api/entries/trash',
+  ENTRY_RESTORE: (id) => `/api/entries/${id}/restore`,
+  ENTRY_PERMANENT_DELETE: (id) => `/api/entries/${id}/permanent`,
   SEARCH: '/api/entries/search',
   CALENDAR: '/api/entries/calendar',
   ON_THIS_DAY: '/api/entries/on-this-day',

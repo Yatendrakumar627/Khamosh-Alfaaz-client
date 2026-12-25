@@ -68,6 +68,16 @@
   background: linear-gradient(180deg, rgba(223, 178, 100, 0.14) 0%, rgba(223, 178, 100, 0.04) 100%);
 }
 
+.dash-date-weekday {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+  line-height: 1;
+}
+
 .dash-date-day {
   font-family: var(--font-family-heading);
   font-size: 1.65rem;
@@ -367,7 +377,17 @@
     min-height: 72px;
   }
 
-  .dash-date-day {
+  .dash-date-weekday {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+  line-height: 1;
+}
+
+.dash-date-day {
     font-size: 1.45rem;
   }
 
@@ -397,7 +417,17 @@
     padding: 4px 2px;
   }
 
-  .dash-date-day {
+  .dash-date-weekday {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+  line-height: 1;
+}
+
+.dash-date-day {
     font-size: 1.35rem;
   }
 

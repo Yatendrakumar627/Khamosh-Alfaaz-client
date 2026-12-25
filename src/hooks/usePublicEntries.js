@@ -3,7 +3,7 @@ import { publicApi } from '../services/api';
 import { getCache, setCache } from '../utils/cache';
 
 const getPublicListKey = (p) =>
-  `public:entries:${p.page || 1}:${p.limit || 12}:${p.sort || 'newest'}:${p.type || ''}:${p.search || ''}`;
+  `public:entries:${p.cursor || p.page || 1}:${p.limit || 12}:${p.sort || 'newest'}:${p.type || ''}:${p.search || ''}`;
 
 export const usePublicEntries = (initialParams = {}) => {
   const mergedParams = { page: 1, limit: 12, ...initialParams };
@@ -52,7 +52,20 @@ export const usePublicEntries = (initialParams = {}) => {
       } else {
         setEntries(data);
       }
-      if (pag) setPagination(pag);
+      if (pag) {
+        if (append) {
+          setPagination((prev) => ({
+            ...prev,
+            ...pag,
+            total: pag.total ?? prev.total,
+            totalPages: pag.totalPages ?? prev.totalPages,
+            pages: pag.pages ?? prev.pages,
+            page: pag.page ?? (prev.page + 1),
+          }));
+        } else {
+          setPagination(pag);
+        }
+      }
       setCache(cacheKey, { entries: data, pagination: pag });
     } catch (err) {
       if (
@@ -90,6 +103,24 @@ export const usePublicEntries = (initialParams = {}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.search, params.type, params.page, params.sort]);
 
+  const hasMore = pagination.hasMore !== undefined
+    ? Boolean(pagination.hasMore)
+    : pagination.nextCursor !== undefined
+      ? Boolean(pagination.nextCursor)
+      : pagination.page < pagination.totalPages;
+
+  const loadMore = useCallback(async () => {
+    if (loading || !hasMore) return;
+    const cursor = pagination.nextCursor;
+    if (cursor) {
+      const nextParams = { ...params, cursor };
+      delete nextParams.page;
+      await fetchEntries(nextParams, true);
+      return;
+    }
+    await fetchEntries({ ...params, page: (pagination.page || 1) + 1 }, true);
+  }, [loading, hasMore, pagination.nextCursor, pagination.page, params, fetchEntries]);
+
   return {
     entries,
     loading,
@@ -97,6 +128,8 @@ export const usePublicEntries = (initialParams = {}) => {
     error,
     pagination,
     params,
+    hasMore,
+    loadMore,
     fetchEntries,
     setPage,
     setFilters,

@@ -13,8 +13,8 @@ const CategorySection = lazy(() => import('./pages/CategorySection').then(m => (
 const Statistics = lazy(() => import('./pages/Statistics').then(m => ({ default: m.Statistics || m.default })));
 const Export = lazy(() => import('./pages/Export').then(m => ({ default: m.Export || m.default })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings || m.default })));
+const Trash = lazy(() => import('./pages/Trash').then(m => ({ default: m.Trash || m.default })));
 const Explore = lazy(() => import('./pages/Explore').then(m => ({ default: m.Explore || m.default })));
-const PublicEntry = lazy(() => import('./pages/PublicEntry').then(m => ({ default: m.PublicEntry || m.default })));
 
 export const routes = [
   { path: 'dashboard', element: <Dashboard /> },
@@ -22,7 +22,6 @@ export const routes = [
   { path: 'entries/:id', element: <EntryDetail /> },
   { path: 'entries/:id/edit', element: <EditEntry /> },
   { path: 'explore', element: <Explore /> },
-  { path: 'explore/:id', element: <PublicEntry /> },
   // Dedicated Category Sections
   { path: 'diary', element: <CategorySection key="diary" type="diary" /> },
   { path: 'thoughts', element: <CategorySection key="thoughts" type="thought" /> },
@@ -38,6 +37,7 @@ export const routes = [
   { path: 'categories', element: <Categories /> },
   { path: 'statistics', element: <Statistics /> },
   { path: 'export', element: <Export /> },
+  { path: 'trash', element: <Trash /> },
   { path: 'settings', element: <Settings /> },
 ];
 
@@ -72,6 +72,7 @@ export const TOOL_NAV_ITEMS = [
   { path: '/categories', label: 'Categories Hub', icon: 'tag' },
   { path: '/statistics', label: 'Statistics', icon: 'barChart' },
   { path: '/export', label: 'Export', icon: 'download' },
+  { path: '/trash', label: 'Trash', icon: 'trash' },
   { path: '/settings', label: 'Settings', icon: 'settings' },
 ];
 

@@ -9,6 +9,13 @@
   text-justify: inter-word;
 }
 
+.entry-textarea textarea::placeholder,
+.entry-textarea .mantine-Textarea-input::placeholder {
+  color: var(--ink-light);
+  opacity: 0.78;
+  font-size: 0.96rem;
+}
+
 .entry-form {
   display: flex;
   flex-direction: column;
@@ -73,6 +80,285 @@
 .entry-content-col {
   display: flex;
   flex-direction: column;
+}
+
+.entry-content-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.entry-content-label-row .entry-field-label {
+  margin-bottom: 0;
+}
+
+.entry-zen-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.entry-zen-toggle-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background-color: rgba(216, 168, 91, 0.08);
+}
+
+/* ── Zen / Focus Mode ── */
+body.zen-focus-mode {
+  overflow: hidden !important;
+}
+
+body.zen-focus-mode .sidebar-fixed,
+body.zen-focus-mode .navbar-header,
+body.zen-focus-mode .dashboard-rail,
+body.zen-focus-mode .bottom-nav,
+body.zen-focus-mode .drawer-overlay {
+  display: none !important;
+}
+
+.entry-form.zen-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background-color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 72px 24px 64px;
+  overflow-y: auto;
+  gap: 12px;
+  box-sizing: border-box;
+  animation: zenFadeIn 0.22s ease;
+}
+
+@keyframes zenFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.entry-form.zen-mode .entry-header-row,
+.entry-form.zen-mode .entry-content-col {
+  width: 100%;
+  max-width: 760px;
+}
+
+/* Hide metadata chrome inside Zen Mode (keep voice toolbar softly available) */
+.entry-form.zen-mode .entry-date-col,
+.entry-form.zen-mode .entry-field-label,
+.entry-form.zen-mode .entry-content-label-row,
+.entry-form.zen-mode .entry-attributes-bar,
+.entry-form.zen-mode .entry-tag-chips,
+.entry-form.zen-mode .entry-footer-bar {
+  display: none !important;
+}
+
+/* Whisper-quiet voice recording toolbar inside Zen / Focus Mode */
+.entry-form.zen-mode .voice-writing-toolbar {
+  margin-bottom: 10px;
+  opacity: 0.35;
+  transition: opacity 0.25s ease;
+}
+
+.entry-form.zen-mode .voice-writing-toolbar:hover,
+.entry-form.zen-mode .voice-writing-toolbar:focus-within,
+.entry-form.zen-mode .voice-writing-toolbar:has(.recording),
+.entry-form.zen-mode .voice-writing-toolbar:has(.transcribing) {
+  opacity: 1;
+}
+
+.entry-form.zen-mode .voice-toolbar-main {
+  background: var(--paper-dark);
+  border-color: var(--border);
+  box-shadow: none;
+  border-radius: var(--radius-full);
+  padding: 5px 10px;
+}
+
+@media (hover: none) {
+  .entry-form.zen-mode .voice-writing-toolbar {
+    opacity: 0.9;
+  }
+}
+
+.entry-form.zen-mode .entry-title-input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 0 8px !important;
+  font-family: var(--font-family-heading) !important;
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem) !important;
+  font-weight: 600 !important;
+  color: var(--ink) !important;
+  border-bottom: 1px solid transparent !important;
+  border-radius: 0 !important;
+  transition: border-color 0.2s ease;
+}
+
+.entry-form.zen-mode .entry-title-input:focus {
+  border-bottom-color: var(--border) !important;
+}
+
+.entry-form.zen-mode .entry-content-col {
+  flex: 1 1 auto;
+}
+
+.entry-form.zen-mode .entry-textarea textarea,
+.entry-form.zen-mode .entry-textarea .mantine-Textarea-input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 0 80px !important;
+  min-height: calc(100vh - 230px) !important;
+  max-height: none !important;
+  font-family: var(--font-family-body) !important;
+  font-size: 1.08rem !important;
+  line-height: 1.8 !important;
+  color: var(--ink) !important;
+  resize: none !important;
+  text-align: left !important;
+}
+
+.entry-form.zen-mode .entry-textarea textarea:focus,
+.entry-form.zen-mode .entry-textarea .mantine-Textarea-input:focus {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Whisper-quiet hover-revealed top bar */
+.zen-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1210;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: linear-gradient(180deg, var(--paper) 60%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.zen-topbar:hover,
+.zen-topbar:focus-within {
+  opacity: 1;
+}
+
+.zen-topbar-label {
+  font-family: var(--font-family-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+}
+
+.zen-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zen-save-btn {
+  height: 32px !important;
+  padding: 0 14px !important;
+  font-size: 0.82rem !important;
+  border-radius: var(--radius-full) !important;
+}
+
+.zen-exit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--paper-dark);
+  color: var(--ink);
+  font-family: var(--font-family-ui);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.zen-exit-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Subtle word count pill revealed on hover */
+.zen-wordcount-pill {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  z-index: 1210;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--paper-dark);
+  color: var(--ink-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.14;
+  transition: opacity 0.25s ease, border-color 0.2s ease;
+}
+
+.zen-wordcount-pill:hover {
+  opacity: 0.96;
+  border-color: var(--gold);
+}
+
+.zen-wordcount-dot {
+  color: var(--border-dark);
+}
+
+/* On touch devices where hover doesn't exist, keep controls softly accessible */
+@media (hover: none) {
+  .zen-topbar {
+    opacity: 0.85;
+  }
+  .zen-wordcount-pill {
+    opacity: 0.65;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .entry-form.zen-mode {
+    padding: 64px 18px 60px;
+  }
+  .entry-form.zen-mode .entry-textarea textarea,
+  .entry-form.zen-mode .entry-textarea .mantine-Textarea-input {
+    font-size: 16px !important;
+    min-height: calc(100dvh - 200px) !important;
+  }
+  .zen-topbar {
+    padding: 12px 16px;
+  }
+  .zen-wordcount-pill {
+    bottom: 14px;
+    right: 16px;
+  }
 }
 
 .entry-attributes-bar {

@@ -65,6 +65,29 @@ const ExploreRoute = () => {
   );
 };
 
+// Explore entry route: authenticated writers get MainLayout; visitors get VisitorLayout
+const ExploreEntryRoute = () => {
+  const { isAuthenticated, sessionChecked } = useSession();
+
+  if (!sessionChecked) {
+    return <SplashScreen message="Opening your sanctuary..." />;
+  }
+
+  if (isAuthenticated) {
+    return (
+      <MainLayout>
+        <PublicEntry />
+      </MainLayout>
+    );
+  }
+
+  return (
+    <VisitorLayout>
+      <PublicEntry />
+    </VisitorLayout>
+  );
+};
+
 function App() {
   return (
     <BrowserRouter>
@@ -78,17 +101,17 @@ function App() {
             <Route path="/quotes" element={<Navigate to="/explore/quotes" replace />} />
             <Route path="/explore/quotes" element={<PublicQuotes />} />
             <Route path="/explore/categories" element={<PublicCategories />} />
-            <Route path="/explore/:id" element={<PublicEntry />} />
             <Route path="/about" element={<About />} />
             <Route path="/404" element={<NotFound />} />
           </Route>
 
-          {/* Dynamic Explore Route for both writers and visitors */}
+          {/* Dynamic Explore Routes for both writers and visitors */}
           <Route path="/explore" element={<ExploreRoute />} />
+          <Route path="/explore/:id" element={<ExploreEntryRoute />} />
 
           {/* Protected Authenticated Writer Routes */}
           <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
-            {routes.filter(r => r.path !== 'explore').map(route => (
+            {routes.filter(r => r.path !== 'explore' && r.path !== 'explore/:id').map(route => (
               <Route key={route.path} path={route.path} element={route.element} />
             ))}
           </Route>

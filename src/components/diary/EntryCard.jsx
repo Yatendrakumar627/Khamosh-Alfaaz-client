@@ -157,7 +157,14 @@ export const EntryCard = memo(({ entry, onEdit, onDelete, onFavorite, onPin, onV
           <div className="entry-card-meta">
             <span className="entry-card-date">
               <Calendar size={12} style={{ color: 'var(--gold)', opacity: 0.85 }} />
-              <span>{formatDate(entry.entryDate || entry.createdAt, 'SHORT')}</span>
+              <span>
+                {(() => {
+                  const raw = entry.entryDate || entry.createdAt;
+                  const dt = new Date(raw);
+                  const wd = !isNaN(dt.getTime()) ? dt.toLocaleDateString('en-US', { weekday: 'long' }) : '';
+                  return wd ? `${wd}, ${formatDate(raw, 'SHORT')}` : formatDate(raw, 'SHORT');
+                })()}
+              </span>
             </span>
             <span className="entry-card-relative-time" style={{ fontSize: '0.72rem', color: 'var(--ink-light)', whiteSpace: 'nowrap' }}>
               · {formatRelativeTime(entry.updatedAt || entry.createdAt)}

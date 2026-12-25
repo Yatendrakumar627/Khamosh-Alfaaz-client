@@ -123,7 +123,7 @@ export const Sidebar = () => {
                     textDecoration: 'none',
                     justifyContent: expanded ? 'flex-start' : 'center',
                     whiteSpace: 'nowrap',
-                    overflow: 'hidden',
+                    overflow: expanded ? 'hidden' : 'visible',
                     border: isActive
                       ? '1px solid rgba(223, 178, 100, 0.25)'
                       : '1px solid transparent',

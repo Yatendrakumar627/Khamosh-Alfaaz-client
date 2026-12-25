@@ -153,6 +153,8 @@ export const clearAllCache = () => {
 if (typeof window !== 'undefined') {
   window.addEventListener('entries-updated', () => {
     invalidateCache('entries');
+    invalidateCache('entry:');
+    invalidateCache('calendar');
     invalidateCache('dashboard');
     invalidateCache('stats');
     invalidateCache('public');

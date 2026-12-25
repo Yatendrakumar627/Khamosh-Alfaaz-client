@@ -138,7 +138,7 @@ export const WriteCard = ({ onSaved }) => {
         border: '1px solid var(--border)',
         borderRadius: '16px',
         padding: '20px 22px',
-        boxShadow: '0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -4px rgba(0, 0, 0, 0.35)',
+        boxShadow: 'var(--shadow-sm, 0 2px 12px -2px rgba(44, 30, 20, 0.08))',
       }}
       aria-label="Write your thoughts"
     >
@@ -156,7 +156,7 @@ export const WriteCard = ({ onSaved }) => {
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+            boxShadow: 'var(--shadow-xs, 0 1px 4px rgba(0, 0, 0, 0.08))',
           }}
         >
           <Pen size={17} style={{ color: 'var(--gold)' }} />
@@ -174,7 +174,7 @@ export const WriteCard = ({ onSaved }) => {
             Write Your Thoughts
           </h2>
           <p className="write-card-subtitle" style={{ margin: '3px 0 0', fontSize: '0.82rem', color: 'var(--ink-muted)', lineHeight: 1.45 }}>
-            Anything on your mind — your day, a thought, a quote, a feeling...
+            A quiet space for your day, reflections, or verses.
           </p>
         </div>
       </div>

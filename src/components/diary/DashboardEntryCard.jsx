@@ -45,6 +45,8 @@ export const DashboardEntryCard = memo(({ entry, onDelete, index }) => {
   const day = validDate ? String(d.getDate()).padStart(2, '0') : '--';
   const month = validDate ? d.toLocaleDateString('en-US', { month: 'short' }) : '---';
   const year = validDate ? String(d.getFullYear()) : '----';
+  const weekdayShort = validDate ? d.toLocaleDateString('en-US', { weekday: 'short' }) : '';
+  const weekdayFull = validDate ? d.toLocaleDateString('en-US', { weekday: 'long' }) : '';
   const tags = Array.isArray(entry.tags) ? entry.tags.filter(Boolean) : [];
   const words = countWords(entry.content);
   const timeDisplay = validDate ? formatRelativeTime(raw) : '';
@@ -93,7 +95,7 @@ export const DashboardEntryCard = memo(({ entry, onDelete, index }) => {
   const handleDelete = async () => {
     try {
       await entriesApi.delete(entry._id);
-      success('Entry deleted.');
+      success('Moved to Trash (recoverable for 30 days).');
       onDelete?.(entry._id);
     } catch {
       showError('Failed to delete entry');
@@ -140,7 +142,8 @@ export const DashboardEntryCard = memo(({ entry, onDelete, index }) => {
         aria-label={entry.title ? `Open entry: ${entry.title}` : 'Open entry'}
       >
         {/* Date block */}
-        <div className="dash-date" aria-label={`Date: ${month} ${day}, ${year}`}>
+        <div className="dash-date" aria-label={`Date: ${weekdayFull ? `${weekdayFull}, ` : ''}${month} ${day}, ${year}`}>
+          {weekdayShort && <span className="dash-date-weekday">{weekdayShort}</span>}
           <span className="dash-date-day">{day}</span>
           <span className="dash-date-month">{month}</span>
           <span className="dash-date-year">{year}</span>
@@ -309,7 +312,7 @@ export const DashboardEntryCard = memo(({ entry, onDelete, index }) => {
                   <span className="dash-meta-bullet" aria-hidden="true">•</span>
                   <span className="dash-meta-item" title={formatDate(raw, 'DATETIME')}>
                     <Clock size={12} className="dash-meta-icon" />
-                    <span>{timeDisplay}</span>
+                    <span>{weekdayFull ? `${weekdayFull}, ${timeDisplay}` : timeDisplay}</span>
                   </span>
                 </>
               )}
@@ -337,9 +340,9 @@ export const DashboardEntryCard = memo(({ entry, onDelete, index }) => {
         opened={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        title="Delete Entry"
-        message="Are you sure you want to delete this entry? This action cannot be undone."
-        confirmLabel="Delete"
+        title="Move to Trash"
+        message="This entry will be moved to your Trash Bin and can be restored within 30 days."
+        confirmLabel="Move to Trash"
         variant="danger"
       />
     </div>

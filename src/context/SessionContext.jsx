@@ -149,9 +149,28 @@ export const SessionProvider = ({ children }) => {
   const updateName = useCallback(async (newName) => {
     try {
       setError(null);
-      await sessionApi.updateName(newName);
-      setNameState(newName);
-      localStorage.setItem(STORAGE_KEYS.NAME, newName);
+      const response = await sessionApi.updateName(newName);
+      const updatedVisitor = response.data?.visitor;
+      const resolvedName = updatedVisitor?.name || response.data?.name || newName;
+      setNameState(resolvedName);
+      setVisitor(prev => {
+        const nextVisitor = updatedVisitor
+          ? { ...prev, ...updatedVisitor }
+          : prev
+            ? { ...prev, name: resolvedName }
+            : prev;
+        if (nextVisitor && typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(STORAGE_KEYS.VISITOR, JSON.stringify(nextVisitor));
+          } catch {}
+        }
+        return nextVisitor;
+      });
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(STORAGE_KEYS.NAME, resolvedName);
+        } catch {}
+      }
       return { success: true };
     } catch (err) {
       const message = getErrorMessage(err);

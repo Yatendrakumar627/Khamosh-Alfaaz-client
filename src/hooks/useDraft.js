@@ -10,6 +10,8 @@ export const useDraft = (initialData = {}) => {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const timeoutRef = useRef(null);
   const initialRef = useRef(initialData);
+  const defaultInitialRef = useRef(initialData);
+  const draftRef = useRef(initialData);
 
   useEffect(() => {
     try {
@@ -17,6 +19,7 @@ export const useDraft = (initialData = {}) => {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && Object.keys(parsed).length > 0) {
+          draftRef.current = parsed;
           setDraftState(parsed);
           initialRef.current = parsed;
           setHasUnsavedChanges(true);
@@ -28,41 +31,47 @@ export const useDraft = (initialData = {}) => {
   }, []);
 
   const setDraft = useCallback((updater) => {
-    setDraftState(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
-      setHasUnsavedChanges(true);
-      setSaving(true);
-      setLastSaved(null);
-      
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(() => {
-        try {
-          localStorage.setItem(STORAGE_KEYS.DRAFT, JSON.stringify(next));
-          setSaving(false);
-          setLastSaved(new Date());
-        } catch (e) {
-          console.warn('Failed to save draft:', e);
-          setSaving(false);
-        }
-      }, AUTOSAVE_DELAY);
-      
-      return next;
-    });
+    const prev = draftRef.current;
+    const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+    draftRef.current = next;
+    setDraftState(next);
+    setHasUnsavedChanges(true);
+    setSaving(true);
+    setLastSaved(null);
+
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.DRAFT, JSON.stringify(draftRef.current));
+        setSaving(false);
+        setLastSaved(new Date());
+      } catch (e) {
+        console.warn('Failed to save draft:', e);
+        setSaving(false);
+      }
+    }, AUTOSAVE_DELAY);
   }, []);
 
   const clearDraft = useCallback(() => {
-    setDraftState(initialData);
-    initialRef.current = initialData;
+    const base = defaultInitialRef.current;
+    draftRef.current = base;
+    setDraftState(base);
+    initialRef.current = base;
     setHasUnsavedChanges(false);
+    setSaving(false);
     setLastSaved(null);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     localStorage.removeItem(STORAGE_KEYS.DRAFT);
-  }, [initialData]);
+  }, []);
 
   const resetDraft = useCallback((newInitial = {}) => {
     initialRef.current = newInitial;
+    defaultInitialRef.current = newInitial;
+    draftRef.current = newInitial;
     setDraftState(newInitial);
     setHasUnsavedChanges(false);
+    setSaving(false);
+    setLastSaved(null);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     localStorage.removeItem(STORAGE_KEYS.DRAFT);
   }, []);

@@ -5,7 +5,7 @@ import { getCache, setCache, invalidateCache } from '../utils/cache';
 
 const sanitizeParams = (p) => {
   const { signal, ...clean } = p;
-  for (const key of ['type', 'search', 'tags', 'from', 'to', 'date', 'calendar', 'fields']) {
+  for (const key of ['type', 'search', 'tags', 'from', 'to', 'date', 'calendar', 'fields', 'cursor']) {
     if (clean[key] === undefined || clean[key] === null || clean[key] === '') {
       delete clean[key];
     }
@@ -98,7 +98,18 @@ export const useEntries = (initialParams = {}) => {
         setEntries(data);
       }
       if (pag) {
-        setPagination(pag);
+        if (append) {
+          setPagination(prev => ({
+            ...prev,
+            ...pag,
+            total: pag.total ?? prev.total,
+            totalPages: pag.totalPages ?? prev.totalPages,
+            pages: pag.pages ?? prev.pages,
+            page: pag.page ?? (prev.page + 1),
+          }));
+        } else {
+          setPagination(pag);
+        }
       }
       setCache(cacheKey, { entries: data, pagination: pag });
     } catch (err) {
@@ -128,12 +139,24 @@ export const useEntries = (initialParams = {}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialParamsKey, initialLimit, fetchEntries]);
 
-  const hasMore = pagination.page < pagination.totalPages;
+  const hasMore = pagination.hasMore !== undefined
+    ? Boolean(pagination.hasMore)
+    : pagination.nextCursor !== undefined
+      ? Boolean(pagination.nextCursor)
+      : pagination.page < pagination.totalPages;
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || !hasMore) return;
+    const cursor = paginationRef.current.nextCursor;
+    if (cursor) {
+      const nextParams = { ...paramsRef.current, cursor };
+      delete nextParams.page;
+      await fetchEntries(nextParams, true);
+      return;
+    }
     const nextPage = paginationRef.current.page + 1;
     const nextParams = { ...paramsRef.current, page: nextPage };
+    delete nextParams.cursor;
     await fetchEntries(nextParams, true);
   }, [loading, loadingMore, hasMore, fetchEntries]);
 

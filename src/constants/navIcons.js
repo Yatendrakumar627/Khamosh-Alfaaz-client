@@ -19,6 +19,7 @@ import {
   PenLine,
   Compass,
   Info,
+  Trash2,
 } from 'lucide-react';
 
 export const NAV_ICONS = {
@@ -46,6 +47,7 @@ export const NAV_ICONS = {
   explore: Compass,
   compass: Compass,
   info: Info,
+  trash: Trash2,
 
   // Entry type aliases
   diary: BookOpen,

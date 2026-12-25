@@ -107,10 +107,16 @@
 
 .navbar-brand-tagline {
   font-family: var(--font-family-ui, "Inter", sans-serif);
-  font-size: 0.65rem;
-  color: var(--gold-light, #d8a85b);
-  opacity: 0.85;
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: var(--gold-dark, #9e7330);
+  opacity: 0.92;
   white-space: nowrap;
+}
+
+[data-theme="dark"] .navbar-brand-tagline {
+  color: var(--gold-light, #e6c687);
+  opacity: 0.88;
 }
 
 .navbar-actions {
