@@ -100,7 +100,11 @@ export const VARIANT_GROUPS = [
   ['par', 'pr'],
   ['ab', 'aab'],
   ['aaj', 'aj'],
-  ['waise', 'wese'],
+  ['waise', 'wese', 'vaise'],
+  ['wo', 'woh', 'vah', 'wah'],
+  ['wahan', 'vahan', 'waha'],
+  ['busy', 'biji', 'bzy'],
+  ['try', 'trai'],
   ['shayad', 'shayd'],
   ['matlab', 'mtlb'],
   ['cheez', 'chij'],
@@ -133,6 +137,18 @@ VARIANT_GROUPS.forEach((group, idx) => {
     VARIANT_TO_GROUP_IDX.set(w, idx);
   }
 });
+
+/**
+ * Default canonical replacements for common STT mis-transcriptions when
+ * the writer has no explicit preference recorded yet.
+ */
+const DEFAULT_CANONICAL_FALLBACKS = {
+  vah: 'wo',
+  vahan: 'wahan',
+  biji: 'busy',
+  vaise: 'waise',
+  trai: 'try',
+};
 
 /**
  * Common distinct English words that MUST NOT be phonetically rewritten into
@@ -585,6 +601,12 @@ export function resolveWordWithBrain(rawWord, lookup) {
   // 2. Exact match already used by the user -> keep it (just apply proper-name casing if learned)
   if (lookup.counts[lower] > 0) {
     return lookup.display?.[lower] ? lookup.display[lower] : rawWord;
+  }
+
+  // 2b. Default fallback for common STT mis-transcriptions when no user history exists
+  const fallback = DEFAULT_CANONICAL_FALLBACKS[lower];
+  if (fallback) {
+    return preserveCase(rawWord, fallback);
   }
 
   // 3. Phonetic skeleton match against words the user ACTUALLY used before

@@ -137,4 +137,23 @@ describe('voiceBrain (Personal Vocabulary Brain)', () => {
     hydrateVoiceBrainFromServer(exported, 'userA');
     expect(getVoiceBrainStats().totalWords).toBe(0);
   });
+
+  it('replaces vah, vahan, biji, Vaise, and trai with preferred spellings', () => {
+    const emptyLookup = buildVoiceLookup('');
+    expect(resolveWordWithBrain('vah', emptyLookup)).toBe('wo');
+    expect(resolveWordWithBrain('vahan', emptyLookup)).toBe('wahan');
+    expect(resolveWordWithBrain('biji', emptyLookup)).toBe('busy');
+    expect(resolveWordWithBrain('Vaise', emptyLookup)).toBe('Waise');
+    expect(resolveWordWithBrain('vaise', emptyLookup)).toBe('waise');
+    expect(resolveWordWithBrain('trai', emptyLookup)).toBe('try');
+
+    // Also resolves via explicit variant groups when user already writes preferred forms
+    trainVoiceBrainFromText('wo wahan busy waise try');
+    const trainedLookup = buildVoiceLookup('');
+    expect(resolveWordWithBrain('vah', trainedLookup)).toBe('wo');
+    expect(resolveWordWithBrain('vahan', trainedLookup)).toBe('wahan');
+    expect(resolveWordWithBrain('biji', trainedLookup)).toBe('busy');
+    expect(resolveWordWithBrain('vaise', trainedLookup)).toBe('waise');
+    expect(resolveWordWithBrain('trai', trainedLookup)).toBe('try');
+  });
 });
